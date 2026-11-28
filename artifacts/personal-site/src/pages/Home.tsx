@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { name } from "@/content";
+import { introduction, name } from "@/content";
 import { createObservatoryRenderer } from "@/lib/observatory";
 
 export default function Home() {
@@ -67,13 +67,19 @@ export default function Home() {
 
   return (
     <main className="black-hole-page" id="top">
-      <h1 className="sr-only">{name}</h1>
-      <canvas ref={canvasRef} className="black-hole-canvas" role="img" aria-label="An orange ASCII black hole" />
-      {unavailable && <pre className="black-hole-fallback" aria-hidden="true">{`       .:xXXx:.
+      <header className="profile-intro">
+        <h1>{name}</h1>
+        <p className="profile-role">{introduction.role}</p>
+        <p className="profile-bio">{introduction.bio}</p>
+      </header>
+      <div className="black-hole-stage">
+        <canvas ref={canvasRef} className="black-hole-canvas" role="img" aria-label="An orange ASCII black hole" />
+        {unavailable && <pre className="black-hole-fallback" aria-hidden="true">{`       .:xXXx:.
      .xX:    :Xx.
   .:xXXXXxxxxXXXXx:.
      'xX:    :Xx'
        ':xXXx:'`}</pre>}
+      </div>
     </main>
   );
 }

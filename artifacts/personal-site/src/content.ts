@@ -11,6 +11,11 @@ export type PortfolioTrack = {
 
 export const name = "Chris Kim";
 
+export const introduction = {
+  role: "Member of Technical Staff at OpenAI",
+  bio: "I studied computer science at UNC Chapel Hill. I’m interested in AI, distributed systems, and the infrastructure that makes them work.",
+};
+
 export const about = [
   "Computer Science at the University of North Carolina at Chapel Hill",
   "Software engineer focused on distributed systems, AI/ML, and backend infrastructure",
