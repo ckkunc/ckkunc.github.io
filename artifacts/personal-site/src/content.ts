@@ -11,9 +11,19 @@ export type PortfolioTrack = {
 
 export const name = "Chris Kim";
 
+export const nameArt = [
+  " XXX  X   X XXXX  XXXXX  XXXX   X   X XXXXX X   X",
+  "X   X X   X X   X   X   X       X  X    X   XX XX",
+  "X     X   X X   X   X   X       X X     X   X X X",
+  "X     XXXXX XXXX    X    XXX    XX      X   X   X",
+  "X     X   X X X     X       X   X X     X   X   X",
+  "X   X X   X X  X    X       X   X  X    X   X   X",
+  " XXX  X   X X   X XXXXX XXXX    X   X XXXXX X   X",
+].join("\n");
+
 export const introduction = {
   role: "Member of Technical Staff at OpenAI",
-  bio: "I studied computer science at UNC Chapel Hill. I’m interested in AI, distributed systems, and the infrastructure that makes them work.",
+  bio: "I studied computer science at UNC Chapel Hill. I'm interested in AI, distributed systems, and the infrastructure that makes them work.",
 };
 
 export const about = [

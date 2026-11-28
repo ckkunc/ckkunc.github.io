@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { introduction, name } from "@/content";
+import { introduction, name, nameArt } from "@/content";
 import { createObservatoryRenderer } from "@/lib/observatory";
 
 export default function Home() {
@@ -68,7 +68,10 @@ export default function Home() {
   return (
     <main className="black-hole-page" id="top">
       <header className="profile-intro">
-        <h1>{name}</h1>
+        <h1>
+          <span className="sr-only">{name}</span>
+          <span className="profile-name-art" aria-hidden="true">{nameArt}</span>
+        </h1>
         <p className="profile-role">{introduction.role}</p>
         <p className="profile-bio">{introduction.bio}</p>
       </header>
