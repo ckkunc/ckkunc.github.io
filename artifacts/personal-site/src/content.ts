@@ -11,25 +11,9 @@ export type PortfolioTrack = {
 
 export const name = "Chris Kim";
 
-export const nameArt = [
-  "     :rXXSSxxi       xxr                       ;Xs.                       ;sxi        :sxx; .sX;",
-  "   ;X@@@@$$@$@@r     $@S                       $@@r                       i@@s       s$@$r  r@$$",
-  "  s@@Ss:   .iS$@X    @@X                       ;sr                        r$@s     ;S@@x,    rx;",
-  " s@@X.        x$@x   $@S  :;;,       ,,.  .::  .,,      .;i;:             i@@s   ,x@@Si      ,,.    ,,  ,;;:     ,;;;",
-  ",@$$.          xxs   @@Sx$@@$@$r     $@xr$@$@  X@$,   ;X@@@@@$X,          r$@s  iS@@s       ,@@x   s@@s$$@@$$X,iS$@@$@X:",
-  "r@@s                 $@@$XrisS$@x    @@$@$xxr  x@@.  :@@Xi;;x@$$          i@@s:X@@$i        ,@$x   s$@@SsiiX@$@@$xiix$@@,",
-  "x@$r                 @$@r     S$@:   $@@x      X@@,  x@@:    r$S:         r$@S$@@$@$:       ,@@x   s@$S.    X@$$,    s@$s",
-  "r@@s                 $@S      s@@;   @$$       x@@.  ;@@$Xsri,            i@$@@X:s$@$:      ,@$x   s$@i     i@@s     :@@s",
-  ";@$$           rrr   @$S      s$@;   $@S       X@@,   :x$$@@$@S;          r$@$i   r$@@i     ,@@x   s@$;     r@$r     :@$x",
-  " X@$s         i$@X   $@X      s@$;   @$S       x@@.  ..   :is$@@,         r@$s     ;@$@i    ,@$x   s@@;     i@@i     :@@s",
-  " .S@@X:      r@@S,   @$S      s$@;   $@X       X$@,  @$$     s@$i         i$@s      ;@$@r   ,@@x   s@$;     r@$r     :@@x",
-  "   s@@$$XxXX$@@X:    $@X      s@$;   @$S       x@@,  i@@SxrsX$@$.         r@$s       :$@$s  ,@@X   s@@;     i@@i     :@@s",
-  "    ,sSS@@$$Ss;      SSX      rS$;   S$x       xS$.   :x$$@@$Ss.          iS$r        ,S$Sr ,$$s   s$S;     i$Si     :S$s",
-].join("\n");
-
 export const introduction = {
   role: "Member of Technical Staff at OpenAI",
-  bio: "I studied computer science at UNC Chapel Hill. I'm interested in AI, distributed systems, and the infrastructure that makes them work.",
+  bio: "I studied computer science at UNC Chapel Hill. I’m interested in AI, distributed systems, and the infrastructure that makes them work.",
 };
 
 export const about = [

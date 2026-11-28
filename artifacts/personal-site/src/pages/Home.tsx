@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { introduction, name, nameArt } from "@/content";
+import { introduction, name } from "@/content";
 import { createObservatoryRenderer } from "@/lib/observatory";
-
-const nameArtRuns = nameArt.split(/([.,:;]+|[irsx]+|[XS]+)/);
 
 export default function Home() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -70,14 +68,7 @@ export default function Home() {
   return (
     <main className="black-hole-page" id="top">
       <header className="profile-intro">
-        <h1>
-          <span className="sr-only">{name}</span>
-          <span className="profile-name-art" aria-hidden="true">
-            {nameArtRuns.map((run, index) => index % 2 === 0
-              ? run
-              : <span key={index} data-ink={run[0]}>{run}</span>)}
-          </span>
-        </h1>
+        <h1>{name}</h1>
         <p className="profile-role">{introduction.role}</p>
         <p className="profile-bio">{introduction.bio}</p>
       </header>
