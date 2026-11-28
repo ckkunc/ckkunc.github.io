@@ -10,28 +10,24 @@ a { color:inherit; text-decoration:none; -webkit-tap-highlight-color:transparent
 a:focus-visible { outline:2px solid #a4b897; outline-offset:6px; }
 ::selection { background:#835332; color:#fff4e5; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-.personal-site { padding-top:var(--nav-height); }
-.observatory { position:relative; isolation:isolate; --scene-height:calc(100svh - var(--nav-height)); }
-.observatory-stage { position:sticky; top:var(--nav-height); height:var(--scene-height); overflow:hidden; }
-.observatory-sky { position:absolute; inset:0; background:#080909; overflow:hidden; }
-.observatory-canvas { display:block; transform:translate(var(--lake-pan-x,0%),var(--lake-pan-y,0%)) scale(var(--lake-zoom,1)); }
-.observatory-travel { height:200svh; }
+.personal-site { padding-top:var(--nav-height); --scene-height:calc(100svh - var(--nav-height)); }
+.observatory { position:relative; isolation:isolate; height:calc(var(--scene-height) + 125svh); }
+.observatory-stage { position:sticky; top:var(--nav-height); height:var(--scene-height); overflow:hidden; background:#080909; }
+.observatory-canvas { display:block; }
 .hero-title { position:absolute; left:var(--gutter); bottom:21%; opacity:var(--title-opacity,1); transform:translateY(var(--title-shift,0px)); pointer-events:none; }
 .hero-title h1 { margin:0; font:400 clamp(48px,6.5vw,100px)/1.08 "OpenAI Sans",Arial,sans-serif; letter-spacing:-.045em; }
 .observatory-fallback { position:absolute; inset:20% 0 auto; color:var(--accent); text-align:center; font:400 clamp(7px,1.5vw,16px)/1.3 monospace; }
-.observatory[data-reduced-motion="true"] .observatory-stage { position:static; overflow:visible; }
-.observatory[data-reduced-motion="true"] .observatory-sky { bottom:auto; height:var(--scene-height); }
-.observatory[data-reduced-motion="true"] .observatory-canvas { transform:none; }
-.observatory[data-reduced-motion="true"] .observatory-travel { display:none; }
+.observatory[data-reduced-motion="true"] { height:var(--scene-height); }
+.observatory[data-reduced-motion="true"] .observatory-stage { position:relative; top:auto; }
 .observatory[data-reduced-motion="true"] .hero-title { bottom:auto; top:24%; opacity:1; transform:none; }
-.observatory[data-reduced-motion="true"] .pond-layer { top:var(--scene-height); opacity:1; }
 .site-navigation { position:fixed; z-index:30; top:0; left:0; right:0; height:var(--nav-height); background:#080d0dd9; border-bottom:1px solid #a8b8a910; backdrop-filter:blur(12px); }
 .site-navigation nav { display:flex; align-items:center; gap:32px; height:100%; padding:12px var(--gutter); color:#9ba49c; font-size:.875rem; }
 .site-navigation a { display:inline-flex; align-items:center; min-height:44px; padding:0 2px; transition:color .2s; }
 .site-navigation a:hover { color:#e3c1a0; }
-.pond-layer { position:absolute; inset:0; opacity:var(--pond-opacity,0); background:#090d0e; pointer-events:none; }
+.pond-scene { display:grid; isolation:isolate; background:#090d0e; }
+.pond-stage { grid-area:1/1; position:sticky; top:var(--nav-height); align-self:start; height:var(--scene-height); overflow:hidden; pointer-events:none; }
 .pond-canvas { display:block; }
-.about-section { position:relative; z-index:1; min-height:var(--scene-height); scroll-margin-top:var(--nav-height); color:#dce1cf; }
+.about-section { grid-area:1/1; position:relative; z-index:1; min-height:var(--scene-height); scroll-margin-top:var(--nav-height); color:#dce1cf; }
 .about-copy { max-width:440px; margin-left:var(--gutter); padding:clamp(96px,18svh,200px) 0 100px; }
 .about-copy h2 { font-weight:400; font-size:clamp(40px,4.2vw,60px); line-height:1.12; letter-spacing:-.045em; margin:0 0 36px; }
 .about-copy > p { font-size:1rem; line-height:1.85; color:#aebcad; margin:0 0 24px; }
@@ -56,5 +52,6 @@ a:focus-visible { outline:2px solid #a4b897; outline-offset:6px; }
 }
 @media (prefers-reduced-motion:reduce) {
   html { scroll-behavior:auto; }
+  .pond-stage { position:relative; top:auto; }
   *,*::before,*::after { transition:none !important; }
 }

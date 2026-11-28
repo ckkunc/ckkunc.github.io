@@ -28,20 +28,6 @@ export function observatoryFrame(progress: number, reducedMotion = false) {
 
 export const lakeCenter = { x: 0.28, y: 0.797 };
 
-export function observatoryJourney(progress: number) {
-  const descent = ease(0.6, 0.99, progress);
-  const pan = ease(0, 0.8, descent);
-  const pondOpacity = ease(0.57, 0.94, descent);
-  return {
-    pullback: clamp(progress / 0.55),
-    zoom: 3.4 ** descent,
-    panX: (0.5 - lakeCenter.x) * pan,
-    panY: (0.5 - lakeCenter.y) * pan,
-    pondOpacity,
-    koiOpacity: ease(0.65, 1, pondOpacity),
-  };
-}
-
 /** An eleven-second gust travels left to right, followed by a long quiet interval. */
 export function grassWind(seconds: number, position: number) {
   const cycle = ((seconds - clamp(position) * 5.5) % 28 + 28) % 28;
@@ -367,10 +353,11 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
         const sheen = Math.sin(band * 16 + Math.sin(u * 32) * 0.73) > 0.46;
         const shore = edge < 0.09;
         if (edge >= 0) water.push(sample);
-        if (!shore && seed > (sheen ? 0.83 : 0.56)) continue;
-        ink.fillStyle = shore ? "#7e9290" : "#5a88a1";
-        ink.globalAlpha = shore ? 0.31 + seed * 0.18 : 0.28 + seed * 0.20;
-        ink.fillText(sheen || shore ? (seed > 0.42 ? "-" : ".") : (seed > 0.34 ? "," : ":"), x, y);
+        if (!shore && seed > (sheen ? 0.94 : 0.74)) continue;
+        ink.fillStyle = shore ? "#7ca8db" : sheen ? "#639fd5" : "#467fb7";
+        ink.globalAlpha = shore ? 0.47 + seed * 0.15 : 0.46 + seed * 0.20;
+        const glyph = sheen || shore ? (seed > 0.28 ? "-" : ".") : seed > 0.51 ? "i" : seed > 0.22 ? ":" : ",";
+        ink.fillText(glyph, x, y);
         continue;
       }
       const middle = middleRidge(u);
@@ -454,7 +441,7 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
     ctx.fillRect(0, 0, width, height);
     if (frame.landscape > 0) {
       ctx.globalAlpha = frame.landscape;
-      ctx.fillStyle = "#0c1012";
+      ctx.fillStyle = "#090d0e";
       ctx.fillRect(0, 0, width, height);
     }
     for (let i = 0; i < stars.length; i++) {

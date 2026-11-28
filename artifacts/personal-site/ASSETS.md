@@ -15,7 +15,7 @@ Build with `pnpm --filter @workspace/personal-site build`, type-check with `pnpm
 Valley lake and koi
 -------------------
 
-- The descent fades into a wide view of a whole pond. `src/lib/pond.ts` draws its banks, stones, reeds, lily pads, and ripples using ASCII characters.
+- The observatory scrolls out of view as the pond enters below it on the same page. `src/lib/pond.ts` draws the banks, stones, reeds, lily pads, and ripples using ASCII characters.
 - `src/lib/pond-layout.ts` defines the shoreline used by the renderer and the fish routes. Phones frame the pond above the About copy. Each koi drifts off its route, banks on turns, and changes depth on its own timing.
 - `src/lib/koi-art.ts` renders each moving silhouette as colored ASCII characters. Reduced motion shows a still frame.
 - `public/og-pond.png` is an archived 1200 × 630 render of the pond.

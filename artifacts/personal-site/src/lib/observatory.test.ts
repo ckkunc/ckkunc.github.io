@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { grassWind, lakeCenter, observatoryFrame, observatoryHill, observatoryJourney, observatoryProgress, valleyLakeDepth } from "./observatory.ts";
+import { grassWind, lakeCenter, observatoryFrame, observatoryHill, observatoryProgress, valleyLakeDepth } from "./observatory.ts";
 
 test("sticky travel uses actual viewport dimensions and clamps overscroll", () => {
   assert.equal(observatoryProgress(100, 1680, 800), 0);
@@ -26,29 +26,14 @@ test("the whole pullback is continuous and monotonic", () => {
     previous = next;
   }
 });
-test("the camera holds the wide view, then centers on the lake as the pond appears", () => {
-  const wide = observatoryJourney(0.55);
-  assert.equal(wide.pullback, 1);
-  assert.equal(wide.zoom, 1);
-  assert.equal(wide.pondOpacity, 0);
-  assert.equal(wide.koiOpacity, 0);
-  assert.equal(Math.hypot(wide.panX, wide.panY), 0);
-  assert.deepEqual(observatoryJourney(0.6), wide);
-  let previous = observatoryJourney(0.6);
-  for (let step = 601; step <= 1000; step++) {
-    const next = observatoryJourney(step / 1000);
-    assert.ok(next.zoom >= previous.zoom && next.zoom - previous.zoom < 0.15);
-    assert.ok(next.pondOpacity >= previous.pondOpacity && next.pondOpacity - previous.pondOpacity < 0.02);
-    previous = next;
+test("the wide view stays in place as the sticky stage scrolls out with its section", () => {
+  const stageHeight = 800, stickyTravel = 1100, navHeight = 72;
+  for (const scrolledPast of [0, 100, 400, 800]) {
+    const stageTop = navHeight - scrolledPast;
+    const sectionTop = stageTop - stickyTravel;
+    const progress = observatoryProgress(sectionTop - stageTop, stickyTravel + stageHeight, stageHeight);
+    assert.deepEqual(observatoryFrame(progress), observatoryFrame(1));
   }
-  assert.equal(previous.pondOpacity, 1);
-  assert.equal(previous.koiOpacity, 1);
-  assert.equal(previous.zoom, 3.4);
-  assert.ok(observatoryJourney(0.86).pondOpacity > 0);
-  assert.equal(observatoryJourney(0.86).koiOpacity, 0);
-  assert.equal(lakeCenter.x + previous.panX, 0.5);
-  assert.equal(lakeCenter.y + previous.panY, 0.5);
-  assert.deepEqual(observatoryJourney(1.1), previous);
 });
 test("reduced motion shows the landscape and name without a scroll animation", () => {
   const still = observatoryFrame(0, true);

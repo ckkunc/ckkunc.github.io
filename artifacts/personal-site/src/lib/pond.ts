@@ -207,18 +207,16 @@ export function createPondRenderer(canvas: HTMLCanvasElement) {
     }
   }
 
-  function draw(seconds: number, ripples: PondRipple[] = [], reducedMotion = false, koiOpacity = 1) {
+  function draw(seconds: number, ripples: PondRipple[] = [], reducedMotion = false) {
     if (!width || !height) return;
     const time = reducedMotion ? 0 : seconds;
     ctx.globalAlpha = 1;
     ctx.drawImage(backdrop, 0, 0, width, height);
-    if (koiOpacity > 0) {
-      const swimming = school.map(koi => ({ koi, pose: sampleKoi(koi, time) }));
-      swimming.sort((a, b) => a.pose.surface - b.pose.surface);
-      const grid = { cellWidth, cellHeight, inWater };
-      for (const { koi, pose } of swimming) {
-        drawKoi(ctx, koi, pose, clarity(pose.x, pose.y) * koiOpacity, grid);
-      }
+    const swimming = school.map(koi => ({ koi, pose: sampleKoi(koi, time) }));
+    swimming.sort((a, b) => a.pose.surface - b.pose.surface);
+    const grid = { cellWidth, cellHeight, inWater };
+    for (const { koi, pose } of swimming) {
+      drawKoi(ctx, koi, pose, clarity(pose.x, pose.y), grid);
     }
     reflections(time);
     if (!reducedMotion) ripplesOnWater(time, ripples);
