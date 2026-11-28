@@ -13,7 +13,8 @@ export const name = "Chris Kim";
 
 export const introduction = {
   role: "Member of Technical Staff at OpenAI",
-  bio: "I studied computer science at UNC Chapel Hill. I’m interested in AI, distributed systems, and the infrastructure that makes them work.",
+  bio: "I studied computer science at UNC Chapel Hill. I’m interested in AI, distributed systems, and backend engineering.",
+  internships: "I previously interned at Databricks, Amazon, and Fidelity Investments.",
 };
 
 export const about = [

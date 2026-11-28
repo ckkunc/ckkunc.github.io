@@ -71,6 +71,7 @@ export default function Home() {
         <h1>{name}</h1>
         <p className="profile-role">{introduction.role}</p>
         <p className="profile-bio">{introduction.bio}</p>
+        <p className="profile-bio">{introduction.internships}</p>
       </header>
       <div className="black-hole-stage">
         <canvas ref={canvasRef} className="black-hole-canvas" role="img" aria-label="An orange ASCII black hole" />
