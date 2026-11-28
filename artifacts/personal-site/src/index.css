@@ -29,9 +29,8 @@ a:focus-visible { outline:2px solid #a4b897; outline-offset:6px; }
 .site-navigation nav { display:flex; align-items:center; gap:32px; height:100%; padding:12px var(--gutter); color:#9ba49c; font-size:.875rem; }
 .site-navigation a { display:inline-flex; align-items:center; min-height:44px; padding:0 2px; transition:color .2s; }
 .site-navigation a:hover { color:#e3c1a0; }
-.pond-layer { position:absolute; inset:0; opacity:var(--pond-opacity,0); background:#071212; pointer-events:none; }
+.pond-layer { position:absolute; inset:0; opacity:var(--pond-opacity,0); background:#090d0e; pointer-events:none; }
 .pond-canvas { display:block; }
-.pond-shade { position:absolute; inset:0; background:linear-gradient(90deg,#060e10b8 0%,#07121188 27%,#07121133 45%,transparent 65%); }
 .about-section { position:relative; z-index:1; min-height:var(--scene-height); scroll-margin-top:var(--nav-height); color:#dce1cf; }
 .about-copy { max-width:440px; margin-left:var(--gutter); padding:clamp(96px,18svh,200px) 0 100px; }
 .about-copy h2 { font-weight:400; font-size:clamp(40px,4.2vw,60px); line-height:1.12; letter-spacing:-.045em; margin:0 0 36px; }
@@ -50,7 +49,6 @@ a:focus-visible { outline:2px solid #a4b897; outline-offset:6px; }
 @media (max-width:699px) {
   :root { --nav-height:64px; }
   .site-navigation nav { padding-top:8px; padding-bottom:8px; }
-  .pond-shade { background:linear-gradient(180deg,#07121200 28%,#07121244 42%,#071212eb 63%,#071212 87%); }
   .about-copy { max-width:none; margin:0 var(--gutter); padding-top:clamp(210px,45svh,380px); padding-bottom:60px; }
   .about-copy h2 { font-size:2.5rem; margin-bottom:26px; }
   .about-copy > p { line-height:1.75; }

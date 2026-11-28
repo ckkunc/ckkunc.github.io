@@ -4,8 +4,8 @@ Portfolio asset provenance
 Observatory redesign
 -------------------
 
-- `src/lib/observatory.ts` draws the black hole, stars, and grass with characters. Layered mountain silhouettes carry sparse character marks along their ridges. Native scrolling controls the pullback, and slow orbital flow and occasional gusts animate the scene.
-- The left valley holds a blue lake with an inverted reflection of the black hole. The right hill supports a shaded brass telescope with a finder scope and articulated tripod. Reduced motion shows a still landscape and name.
+- `src/lib/observatory.ts` draws the black hole, stars, telescope, ridges, and grass with ASCII characters. Native scrolling controls the pullback, and slow orbital flow and occasional gusts animate the scene.
+- The left valley holds a blue lake with an inverted reflection of the black hole. The right hill supports a brass telescope with a finder scope and articulated tripod. Reduced motion shows a still landscape and name.
 - `public/fonts/OpenAISans-Regular.woff2`: OpenAI Sans Regular, retrieved from OpenAI's official font CDN at https://cdn.openai.com/common/fonts/openai-sans/v2/OpenAISans-Regular.woff2. Typeface reference: https://openai.com/brand/.
 - `public/og.png`: a 1200 × 630 render of the actual opening character art with the site's name in OpenAI Sans.
 - `public/favicon.svg`: a small, original vector black-hole mark.
@@ -15,9 +15,9 @@ Build with `pnpm --filter @workspace/personal-site build`, type-check with `pnpm
 Valley lake and koi
 -------------------
 
-- Scrolling past the wide valley view glides toward the lake and fades into a wide view of the koi. `src/lib/pond.ts` draws lily pads, currents, ripples, and reflected starlight as characters.
-- `src/lib/koi.ts` maps a shore route, a counterclockwise center route, and a shaded route on the left. Phones use two smaller routes above the About copy. Each koi drifts off its route, banks on turns, and rises and sinks on its own timing.
-- `src/lib/koi-art.ts` shades each silhouette with muted colors, broad markings, and a short broken highlight. The fish retain their smooth turns, tail strokes, and changes in depth. Reduced motion shows a still frame.
+- The descent fades into a wide view of a whole pond. `src/lib/pond.ts` draws its banks, stones, reeds, lily pads, and ripples using ASCII characters.
+- `src/lib/pond-layout.ts` defines the shoreline used by the renderer and the fish routes. Phones frame the pond above the About copy. Each koi drifts off its route, banks on turns, and changes depth on its own timing.
+- `src/lib/koi-art.ts` renders each moving silhouette as colored ASCII characters. Reduced motion shows a still frame.
 - `public/og-pond.png` is an archived 1200 × 630 render of the pond.
 - The About section sits beside the koi at `/#about`. The build generates a redirect for existing `/about/` links.
 - Pond motion and ripple checks: `node --test artifacts/personal-site/src/lib/pond.test.ts`.

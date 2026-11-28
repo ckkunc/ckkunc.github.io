@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createKoiSchool, koiHeadingView, sampleKoi } from "./koi.ts";
-import { koiWidth } from "./koi-art.ts";
+import { drawKoi, koiWidth } from "./koi-art.ts";
 import { rippleAt } from "./pond.ts";
+import { pondDepth, pondLayout } from "./pond-layout.ts";
 
 test("ripples spread out and disappear without leaving a bright stationary ring", () => {
   assert.equal(rippleAt(0.1, -1), 0);
@@ -53,6 +54,31 @@ test("the phone routes keep both koi in the open water above the copy", () => {
       const position = sampleKoi(koi, t);
       assert.ok(position.x > 390 * 0.13 && position.x < 390 * 0.87);
       assert.ok(position.y > 780 * 0.10 && position.y < 780 * 0.45);
+    }
+  }
+});
+
+test("the distant koi fit inside the visible banks and render only ASCII glyphs", () => {
+  for (const [width, height, cellWidth] of [[1440, 828, 4.5], [390, 780, 3.24]]) {
+    const pond = pondLayout(width, height);
+    const inWater = (x: number, y: number) => pondDepth(pond, x, y) > 0.014;
+    const grid = { cellWidth, cellHeight: cellWidth * 1.72, inWater };
+    for (const koi of createKoiSchool(width, height)) {
+      assert.ok(koi.length < width * 0.12);
+      for (let frame = 0; frame < 32; frame++) {
+        const pose = sampleKoi(koi, frame * koi.period / 16);
+        assert.ok(pondDepth(pond, pose.x, pose.y) > 0.12);
+        let marks = 0;
+        const ctx = {
+          fillText(glyph: string, x: number, y: number) {
+            assert.match(glyph, /^[ -~]$/);
+            assert.ok(inWater(x, y));
+            marks++;
+          },
+        } as CanvasRenderingContext2D;
+        drawKoi(ctx, koi, pose, 1, grid);
+        assert.ok(marks >= 8);
+      }
     }
   }
 });

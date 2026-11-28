@@ -152,9 +152,8 @@ export default function ObservatoryScene() {
       </div>
       <div className="pond-layer" aria-hidden="true">
         <canvas ref={pondRef} className="pond-canvas" style={canvasBox} />
-        <div className="pond-shade" />
       </div>
-      <p className="sr-only">An orange black hole made of text characters. Scrolling pulls the view back to layered mountain ridges and a brass telescope on a grassy hill. The black hole is reflected in the blue lake below.</p>
+      <p className="sr-only">An orange black hole made of text characters. Scrolling pulls the view back to mountain ridges and a brass telescope made from the same characters. The black hole is reflected in the blue lake below.</p>
     </div>
     <div ref={travelRef} className="observatory-travel" aria-hidden="true" />
     <AboutSection />

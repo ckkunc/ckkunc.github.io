@@ -8,6 +8,6 @@ export default function AboutSection() {
       <p>I like making things, following interesting questions, and leaving a little room for curiosity.</p>
       <nav className="pond-contact" aria-label="Get in touch">{contact.map(item => <a key={item.label} href={item.url} target={item.label === "Email" ? undefined : "_blank"} rel={item.label === "Email" ? undefined : "noreferrer"}>{item.label}</a>)}</nav>
     </div>
-    <p className="sr-only">Ivory and muted rust koi swim beneath a dark teal pond. Fine currents, concentric ripples, lily pads, and reflected points of starlight form the water’s surface.</p>
+    <p className="sr-only">Small ivory and rust koi swim in a wide pond drawn with text characters. Reeds, stones, and lily pads mark the banks.</p>
   </section>;
 }

@@ -43,7 +43,7 @@ test("the camera holds the wide view, then centers on the lake as the pond appea
   }
   assert.equal(previous.pondOpacity, 1);
   assert.equal(previous.koiOpacity, 1);
-  assert.equal(previous.zoom, 6);
+  assert.equal(previous.zoom, 3.4);
   assert.ok(observatoryJourney(0.86).pondOpacity > 0);
   assert.equal(observatoryJourney(0.86).koiOpacity, 0);
   assert.equal(lakeCenter.x + previous.panX, 0.5);

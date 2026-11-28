@@ -34,7 +34,7 @@ export function observatoryJourney(progress: number) {
   const pondOpacity = ease(0.57, 0.94, descent);
   return {
     pullback: clamp(progress / 0.55),
-    zoom: 6 ** descent,
+    zoom: 3.4 ** descent,
     panX: (0.5 - lakeCenter.x) * pan,
     panY: (0.5 - lakeCenter.y) * pan,
     pondOpacity,
@@ -80,6 +80,7 @@ export function valleyLakeDepth(x: number, y: number) {
 type Point = { x: number; y: number };
 type Sample = Point & { seed: number };
 type Ink = Point & { glyph: string; color: string; opacity: number };
+const telescopeGlyphScale = 0.82;
 
 function trace(ctx: CanvasRenderingContext2D, points: Point[]) {
   ctx.beginPath();
@@ -94,22 +95,19 @@ function gradient(ctx: CanvasRenderingContext2D, from: number, to: number, color
 }
 
 function buildRidge(
-  ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   step: number,
   top: (x: number) => number,
   bottom: (x: number) => number,
-  palette: { terrain: string[]; edge: string; ink: string },
+  palette: { edge: string; ink: string },
   folds: ReadonlyArray<readonly [start: number, run: number, length: number]>,
 ) {
-  const points: Point[] = [];
   const marks: Ink[] = [];
   const columns = Math.ceil(width / step);
   for (let i = 0; i <= columns; i++) {
     const u = i / columns;
     const x = u * width, y = top(u) * height;
-    points.push({ x, y });
     const bank = (bottom(u) - top(u)) * height;
     if (bank < 0) continue;
     const slope = (top(u + 0.003) - top(u - 0.003)) * height / (width * 0.006);
@@ -122,12 +120,12 @@ function buildRidge(
       const seed = noise(i, 38 + strand);
       const band = 0.17 + strand * 0.23 + 0.09 * Math.sin(u * (26 + strand * 6) + strand * 1.7);
       if (bank < step * 6 || seed < 0.28 + strand * 0.13) continue;
-      const glyph = seed > 0.86 ? "/" : seed > 0.6 ? "·" : ".";
+      const glyph = seed > 0.86 ? "/" : seed > 0.6 ? ":" : ".";
       marks.push({ x, y: y + bank * band + (seed - 0.5) * step, glyph, color: palette.ink, opacity: 0.12 + seed * 0.15 });
     }
     const grit = noise(i, 55);
     if (grit > 0.36 && bank > step * 3) {
-      marks.push({ x, y: y + bank * (0.1 + noise(i, 56) * 0.84), glyph: grit > 0.7 ? "·" : ".", color: palette.ink, opacity: 0.15 });
+      marks.push({ x, y: y + bank * (0.1 + noise(i, 56) * 0.84), glyph: grit > 0.7 ? "," : ".", color: palette.ink, opacity: 0.15 });
     }
   }
   for (const [start, run, length] of folds) {
@@ -140,18 +138,20 @@ function buildRidge(
       const seed = noise(i, start * 171);
       if (seed < 0.19) continue;
       marks.push({
-        x: u * width, y, glyph: seed > 0.52 ? (run > 0 ? "\\" : "/") : "·",
+        x: u * width, y, glyph: seed > 0.52 ? (run > 0 ? "\\" : "/") : ".",
         color: palette.ink, opacity: (1 - t) * 0.14 + 0.14,
       });
     }
   }
-  points.push({ x: width, y: height }, { x: 0, y: height });
-  return { points, marks, fill: gradient(ctx, height * 0.42, height, palette.terrain) };
+  return marks;
 }
 
+const telescopeScale = (width: number, height: number) => clamp(Math.min(width / 1090, height / 740), 0.60, 1.18);
+const telescopeAnchor = 0.77;
+
 function drawTelescope(ctx: CanvasRenderingContext2D, width: number, height: number) {
-  const scale = clamp(Math.min(width / 1090, height / 740), 0.60, 1.18);
-  const anchor = 0.77;
+  const scale = telescopeScale(width, height);
+  const anchor = telescopeAnchor;
   const ground = observatoryHill(anchor) * height;
   const foot = (x: number) => (observatoryHill(anchor + x * scale / width) * height - ground) / scale;
   ctx.save();
@@ -240,19 +240,70 @@ function drawTelescope(ctx: CanvasRenderingContext2D, width: number, height: num
   ctx.restore();
 }
 
+/** Sample the instrument's geometry into the same type grid as the valley. */
+function telescopeInk(document: Document, width: number, height: number, cellWidth: number, cellHeight: number) {
+  const draft = document.createElement("canvas");
+  const scale = telescopeScale(width, height);
+  const anchor = telescopeAnchor * width, ground = observatoryHill(telescopeAnchor) * height;
+  const left = Math.max(0, Math.floor(anchor - 140 * scale));
+  const top = Math.max(0, Math.floor(ground - 204 * scale));
+  const right = Math.min(Math.ceil(width), Math.ceil(anchor + 76 * scale));
+  const bottom = Math.min(Math.ceil(height), Math.ceil(ground + 26 * scale));
+  draft.width = right - left;
+  draft.height = bottom - top;
+  const ctx = draft.getContext("2d");
+  if (!ctx) return [];
+  ctx.translate(-left, -top);
+  drawTelescope(ctx, width, height);
+  const { data } = ctx.getImageData(0, 0, draft.width, draft.height);
+  const marks: Ink[] = [];
+  const symbols = ".:;irxX#";
+  for (let y = Math.ceil(top / cellHeight) * cellHeight; y < bottom; y += cellHeight) {
+    for (let x = Math.ceil(left / cellWidth) * cellWidth; x < right; x += cellWidth) {
+      const x0 = Math.max(left, Math.floor(x - cellWidth / 2));
+      const x1 = Math.min(right, Math.ceil(x + cellWidth / 2));
+      const y0 = Math.max(top, Math.floor(y - cellHeight / 2));
+      const y1 = Math.min(bottom, Math.ceil(y + cellHeight / 2));
+      let red = 0, green = 0, blue = 0, weight = 0;
+      for (let row = y0; row < y1; row++) {
+        for (let column = x0; column < x1; column++) {
+          const index = ((row - top) * draft.width + column - left) * 4;
+          const alpha = data[index + 3] / 255;
+          red += data[index] * alpha;
+          green += data[index + 1] * alpha;
+          blue += data[index + 2] * alpha;
+          weight += alpha;
+        }
+      }
+      const coverage = weight / ((x1 - x0) * (y1 - y0));
+      if (coverage < 0.095) continue;
+      const r = Math.round(red / weight), g = Math.round(green / weight), b = Math.round(blue / weight);
+      const brightness = (r * 0.32 + g * 0.52 + b * 0.16) / 255;
+      if (brightness < 0.18) continue;
+      const tone = clamp(coverage * 0.47 + brightness * 0.68);
+      marks.push({
+        x, y,
+        glyph: symbols[Math.round(tone * (symbols.length - 1))],
+        color: `rgb(${Math.min(255, r + 42)} ${Math.min(255, g + 32)} ${Math.min(255, b + 19)})`,
+        opacity: 0.58 + coverage * 0.42,
+      });
+    }
+  }
+  return marks;
+}
+
 /** A deterministic character field; scrolling changes the camera, not the artwork's identity. */
 export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
   const context = canvas.getContext("2d", { alpha: false });
-  if (!context) return null;
-  const ctx = context;
+  const backdrop = canvas.ownerDocument.createElement("canvas");
+  const backdropContext = backdrop.getContext("2d");
+  if (!context || !backdropContext) return null;
+  const ctx = context, ink = backdropContext;
   let width = 0, height = 0, cellWidth = 5.6, cellHeight = 10;
   let samples: Sample[] = [];
   let grass: Array<{ x: number; depth: number; seed: number }> = [];
-  let ridges: ReturnType<typeof buildRidge>[] = [];
-  let shoreline: Point[] = [];
-  let water: Array<Sample & { edge: number; sheen: boolean }> = [];
-  let skyFill: CanvasGradient;
-  let waterFill: CanvasGradient;
+  let water: Sample[] = [];
+  let telescope: Ink[] = [];
   const stars = Array.from({ length: 240 }, (_, i) => ({
     x: noise(i + 37, 1), y: noise(i + 37, 2) * 0.78,
     brightness: noise(i + 37, 3), shape: noise(i + 37, 4),
@@ -266,12 +317,16 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
   function resize(nextWidth: number, nextHeight: number, pixelRatio: number) {
     width = Math.max(1, nextWidth); height = Math.max(1, nextHeight);
     const ratio = clamp(pixelRatio, 1, 2);
-    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    canvas.width = backdrop.width = Math.round(width * ratio);
+    canvas.height = backdrop.height = Math.round(height * ratio);
     cellWidth = width < 600 ? 4.2 : width > 1600 ? 6.4 : 5.4;
     cellHeight = cellWidth * 1.75;
-    ctx.font = `${cellWidth * 1.65}px Menlo, Consolas, monospace`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const target of [ctx, ink]) {
+      target.setTransform(ratio, 0, 0, ratio, 0, 0);
+      target.font = `${cellWidth * 1.65}px Menlo, Consolas, monospace`;
+      target.textAlign = "center";
+      target.textBaseline = "middle";
+    }
     samples = [];
     const tuftCount = Math.ceil(width / 7);
     grass = Array.from({ length: tuftCount }, (_, i) => ({
@@ -284,54 +339,60 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
         samples.push({ x, y, seed: noise(column, row) });
       }
     }
-    skyFill = gradient(ctx, 0, height * 0.63, ["#090c0e", "#0c1216", "#172125"]);
-    waterFill = gradient(ctx, height * (lakeCenter.y - lakeHeight), height * (lakeCenter.y + lakeHeight), [
-      "#192f3d", "#1b3949", "#142d3b",
-    ]);
-    ridges = [
-      buildRidge(ctx, width, height, cellWidth * 1.4, distantRidge, middleRidge, {
-        terrain: ["#29343a", "#202c31", "#172225"], edge: "#7f9191", ink: "#67797b",
+    telescope = telescopeInk(canvas.ownerDocument, width, height, cellWidth * telescopeGlyphScale, cellHeight * telescopeGlyphScale);
+    const ridges = [
+      buildRidge(width, height, cellWidth * 1.4, distantRidge, middleRidge, {
+        edge: "#8c9c9a", ink: "#738487",
       }, [
         [0.14, -0.073, 0.13], [0.16, 0.08, 0.16], [0.20, 0.08, 0.14],
         [0.785, -0.091, 0.17], [0.805, 0.065, 0.16], [0.835, 0.105, 0.19],
       ]),
-      buildRidge(ctx, width, height, cellWidth * 1.35, middleRidge, observatoryHill, {
-        terrain: ["#2f3d3e", "#253736", "#172827"], edge: "#6b867a", ink: "#658476",
+      buildRidge(width, height, cellWidth * 1.35, middleRidge, observatoryHill, {
+        edge: "#7d9282", ink: "#6a897d",
       }, [[0.065, -0.045, 0.14], [0.115, 0.075, 0.15], [0.85, 0.091, 0.13]]),
-      buildRidge(ctx, width, height, cellWidth * 1.2, observatoryHill, () => 1, {
-        terrain: ["#344535", "#293b2c", "#1b2b23"], edge: "#8c9a77", ink: "#688461",
+      buildRidge(width, height, cellWidth * 1.2, observatoryHill, () => 1, {
+        edge: "#9ba781", ink: "#748e63",
       }, [[0.66, -0.12, 0.22], [0.70, -0.072, 0.18], [0.86, 0.09, 0.17]]),
     ];
-    shoreline = Array.from({ length: 128 }, (_, i) => {
-      const angle = i / 128 * Math.PI * 2;
-      const u = Math.cos(angle);
-      return {
-        x: (lakeCenter.x + u * lakeWidth) * width,
-        y: (shorelineCenter(u) + lakeHeight * Math.sin(angle)) * height,
-      };
-    });
     water = [];
     for (const sample of samples) {
-      const x = sample.x / width, y = sample.y / height;
-      const edge = valleyLakeDepth(x, y);
-      if (edge < 0 || y >= observatoryHill(x)) continue;
-      const band = (y - shorelineCenter((x - lakeCenter.x) / lakeWidth)) / lakeHeight;
-      const sheen = Math.abs(band + 0.65) < 0.058 || Math.abs(band + 0.30) < 0.052 ||
-        Math.abs(band - 0.34) < 0.052 || Math.abs(band - 0.63) < 0.058;
-      water.push({ ...sample, edge, sheen });
+      const { x, y, seed } = sample;
+      const u = x / width, v = y / height;
+      const foreground = observatoryHill(u);
+      const range = distantRidge(u);
+      if (v < range) continue;
+      const edge = valleyLakeDepth(u, v);
+      if (edge >= -0.06 && v < foreground) {
+        const band = (v - shorelineCenter((u - lakeCenter.x) / lakeWidth)) / lakeHeight;
+        const sheen = Math.sin(band * 16 + Math.sin(u * 32) * 0.73) > 0.46;
+        const shore = edge < 0.09;
+        if (edge >= 0) water.push(sample);
+        if (!shore && seed > (sheen ? 0.83 : 0.56)) continue;
+        ink.fillStyle = shore ? "#7e9290" : "#5a88a1";
+        ink.globalAlpha = shore ? 0.31 + seed * 0.18 : 0.28 + seed * 0.20;
+        ink.fillText(sheen || shore ? (seed > 0.42 ? "-" : ".") : (seed > 0.34 ? "," : ":"), x, y);
+        continue;
+      }
+      const middle = middleRidge(u);
+      const closest = v >= foreground;
+      const frontRange = v >= middle;
+      const crest = closest ? foreground : frontRange ? middle : range;
+      const light = clamp(1 - (v - crest) / (closest ? 0.26 : 0.20));
+      const face = 0.5 + 0.5 * Math.sin(u * 54 + v * 11 + Math.sin(u * 124) * 0.72);
+      if (seed > 0.31 + face * 0.24 + light * 0.13) continue;
+      ink.fillStyle = closest ? "#688060" : frontRange ? "#5b7972" : "#647782";
+      ink.globalAlpha = 0.20 + light * 0.22 + face * 0.08;
+      ink.fillText(seed > 0.55 ? ":" : seed > 0.38 ? "'" : seed > 0.17 ? "," : ".", x, y);
     }
-  }
 
-  function paintRidge(ridge: (typeof ridges)[number], opacity: number) {
-    trace(ctx, ridge.points);
-    ctx.closePath();
-    ctx.globalAlpha = opacity;
-    ctx.fillStyle = ridge.fill;
-    ctx.fill();
-    for (const mark of ridge.marks) {
-      ctx.globalAlpha = opacity * mark.opacity;
-      ctx.fillStyle = mark.color;
-      ctx.fillText(mark.glyph, mark.x, mark.y);
+    for (const band of ridges) {
+      for (const mark of band) {
+        const u = mark.x / width, v = mark.y / height;
+        if (v < observatoryHill(u) && valleyLakeDepth(u, v) > 0) continue;
+        ink.globalAlpha = mark.opacity;
+        ink.fillStyle = mark.color;
+        ink.fillText(mark.glyph, mark.x, mark.y);
+      }
     }
   }
 
@@ -393,7 +454,7 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
     ctx.fillRect(0, 0, width, height);
     if (frame.landscape > 0) {
       ctx.globalAlpha = frame.landscape;
-      ctx.fillStyle = skyFill;
+      ctx.fillStyle = "#0c1012";
       ctx.fillRect(0, 0, width, height);
     }
     for (let i = 0; i < stars.length; i++) {
@@ -409,26 +470,9 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
     if (frame.landscape > 0) {
       ctx.save();
       ctx.translate(0, (1 - frame.landscape) * height * 0.55);
-      paintRidge(ridges[0], frame.landscape);
-      paintRidge(ridges[1], frame.landscape);
-
-      trace(ctx, shoreline);
-      ctx.closePath();
       ctx.globalAlpha = frame.landscape;
-      ctx.fillStyle = waterFill;
-      ctx.fill();
-      ctx.globalAlpha = frame.landscape * 0.48;
-      ctx.lineWidth = 1.35;
-      ctx.strokeStyle = "#52666a";
-      ctx.stroke();
-
-      // Small horizontal glints leave the blue water calm around the reflection.
-      for (const { x, y, seed, edge, sheen } of water) {
-        if ((sheen && seed > 0.43) || seed > 0.94 || (edge < 0.045 && seed > 0.5)) {
-          ctx.fillStyle = sheen ? "#8da2a9" : "#7c9aa7";
-          ctx.globalAlpha = frame.landscape * (sheen ? 0.16 + seed * 0.13 : 0.19);
-          ctx.fillText(sheen && seed > 0.66 ? "–" : ".", x, y);
-        }
+      ctx.drawImage(backdrop, 0, 0, width, height);
+      for (const { x, y, seed } of water) {
         const reflected = holeLight((x - cx) / (radius * 0.91), -(y - height * lakeCenter.y) / (radius * 0.52), seed);
         if (reflected > 0.09) {
           const power = Math.min(reflected, 1.3);
@@ -437,10 +481,13 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
           ctx.fillText(ramp[Math.min(ramp.length - 1, Math.floor(power * 8))], x, y);
         }
       }
-      paintRidge(ridges[2], frame.landscape);
       paintGrass(time, frame.landscape);
-      ctx.globalAlpha = frame.landscape;
-      drawTelescope(ctx, width, height);
+      ctx.font = `${cellWidth * telescopeGlyphScale * 1.65}px Menlo, Consolas, monospace`;
+      for (const mark of telescope) {
+        ctx.globalAlpha = frame.landscape * mark.opacity;
+        ctx.fillStyle = mark.color;
+        ctx.fillText(mark.glyph, mark.x, mark.y);
+      }
       ctx.restore();
     }
     for (const { x, y, seed } of samples) {

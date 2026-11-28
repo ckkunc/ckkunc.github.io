@@ -1,3 +1,5 @@
+import { pondLayout, pondPoint, type PondLayout } from "./pond-layout.ts";
+
 const turn = Math.PI * 2;
 const wrap = (phase: number) => ((phase % 1) + 1) % 1;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -6,18 +8,14 @@ type Point = { x: number; y: number };
 type Waypoint = readonly [number, number];
 export type KoiPattern = "kohaku" | "silver" | "sanke";
 
-// The wide loop skirts the right shore. The silver koi travels against it
-// through the center, and the sanke circles the darker water on the left.
-const wideRoutes = [
-  [[0.65, 0.21], [0.79, 0.23], [0.89, 0.37], [0.88, 0.58], [0.77, 0.77], [0.59, 0.79], [0.45, 0.67], [0.43, 0.47], [0.52, 0.32]],
-  [[0.66, 0.60], [0.75, 0.58], [0.78, 0.45], [0.72, 0.34], [0.61, 0.35], [0.54, 0.46], [0.56, 0.58]],
-  [[0.31, 0.76], [0.24, 0.68], [0.21, 0.52], [0.25, 0.41], [0.33, 0.43], [0.39, 0.54], [0.40, 0.68], [0.36, 0.78]],
-] as const;
-
-// On a phone the two loops fit above the About copy and curve in opposite directions.
-const narrowRoutes = [
-  [[0.49, 0.13], [0.68, 0.14], [0.79, 0.24], [0.72, 0.35], [0.51, 0.41], [0.29, 0.36], [0.21, 0.26], [0.29, 0.16]],
-  [[0.52, 0.33], [0.65, 0.29], [0.66, 0.23], [0.54, 0.19], [0.40, 0.21], [0.34, 0.27], [0.39, 0.33]],
+// Routes are in pond coordinates so the same loops follow the shore on a phone.
+const swimRoutes = [
+  [[-0.23, -0.61], [0.23, -0.63], [0.57, -0.35], [0.63, 0.13],
+    [0.36, 0.53], [-0.12, 0.58], [-0.52, 0.32], [-0.53, -0.19]],
+  [[0.11, 0.32], [0.43, 0.19], [0.42, -0.14], [0.18, -0.35],
+    [-0.16, -0.35], [-0.31, -0.12], [-0.20, 0.22]],
+  [[-0.48, 0.43], [-0.58, 0.25], [-0.60, -0.08], [-0.47, -0.30],
+    [-0.32, -0.25], [-0.24, 0.03], [-0.30, 0.31]],
 ] as const;
 
 const swimmers = [
@@ -32,8 +30,8 @@ function catmullRom(a: number, b: number, c: number, d: number, t: number) {
   );
 }
 
-function createSwimPath(waypoints: readonly Waypoint[], width: number, height: number) {
-  const points = waypoints.map(([x, y]) => ({ x: x * width, y: y * height }));
+function createSwimPath(waypoints: readonly Waypoint[], pond: PondLayout) {
+  const points = waypoints.map(([u, v]) => pondPoint(pond, u, v));
   const count = points.length;
 
   function pointAt(phase: number): Point {
@@ -78,13 +76,13 @@ function createSwimPath(waypoints: readonly Waypoint[], width: number, height: n
 }
 
 export function createKoiSchool(width: number, height: number) {
-  const compact = width < 700;
-  const routes = compact ? narrowRoutes : wideRoutes;
-  const bodyLength = compact ? Math.min(width * 0.32, height * 0.18) : Math.min(width * 0.16, height * 0.25);
+  const pond = pondLayout(width, height);
+  const routes = pond.compact ? swimRoutes.slice(0, 2) : swimRoutes;
+  const bodyLength = Math.min(pond.radiusX * (pond.compact ? 0.33 : 0.235), pond.radiusY * 0.37);
   return routes.map((points, i) => ({
     ...swimmers[i],
     length: bodyLength * swimmers[i].scale,
-    path: createSwimPath(points, width, height),
+    path: createSwimPath(points, pond),
   }));
 }
 
