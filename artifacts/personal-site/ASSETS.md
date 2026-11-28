@@ -12,13 +12,14 @@ Observatory redesign
 
 Build with `pnpm --filter @workspace/personal-site build`, type-check with `pnpm --filter @workspace/personal-site typecheck`, and run the scroll/reduced-motion/wind checks with `node --test artifacts/personal-site/src/lib/observatory.test.ts` from the repository root. Native macOS build packages are available alongside the existing Linux CI packages.
 
-About page pond
----------------
+Valley lake and koi
+-------------------
 
-- `src/lib/pond.ts` draws the koi, flowing fins, patterned scales, lily pads, currents, ripples, and reflected starlight as characters. The supplied koi illustration informed the composition and markings; the page loads no image or video for its live artwork.
-- Koi travel on broad swimming paths and turn to face their velocity. Their spines, tails, and fins move independently. The phone composition uses two fish; larger screens use three. A still frame respects reduced-motion preferences, and animations stop while the tab is hidden.
-- `public/og-pond.png` is a 1200 × 630 render of the pond for the About page's social preview.
-- `scripts/prepare-pages.mjs` creates `dist/public/about/index.html` after the Vite build, so `/about/` can be opened directly on static hosting. The shared navigation lives in `src/components/SiteNavigation.tsx`.
+- Scrolling past the wide valley view brings the lake into the center of the screen and reveals the koi. `src/lib/pond.ts` draws the fish, lily pads, currents, ripples, and reflected starlight as characters.
+- `src/lib/koi.ts` maps a shore route, a counterclockwise center route, and a shaded route on the left. Phones use two smaller routes above the About copy. Each koi drifts off its route, banks on turns, and rises and sinks on its own timing.
+- `src/lib/koi-art.ts` projects the scales, markings, eyes, and fin rays from rounded bodies. Eight heading poses blend as each fish bends and passes the swimming stroke down to the tail. Light catches the back and falls off toward the flanks. A still frame respects reduced-motion preferences, and animation pauses while the tab is hidden.
+- `public/og-pond.png` is an archived 1200 × 630 render of the pond.
+- The About section sits beside the koi at `/#about`. The build generates a redirect for existing `/about/` links.
 - Pond motion and ripple checks: `node --test artifacts/personal-site/src/lib/pond.test.ts`.
 
 Archived cassette assets

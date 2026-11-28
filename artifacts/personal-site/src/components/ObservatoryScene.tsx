@@ -1,10 +1,23 @@
-import { useEffect, useRef, useState } from "react";
-import { createObservatoryRenderer, observatoryFrame, observatoryProgress } from "@/lib/observatory";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import AboutSection from "@/components/AboutSection";
 import { name } from "@/content";
+import {
+  createObservatoryRenderer, lakeCenter, observatoryFrame, observatoryJourney, observatoryProgress,
+} from "@/lib/observatory";
+import { createPondRenderer, type PondRipple } from "@/lib/pond";
+
+const canvasBox: CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%" };
+const observatoryCanvasBox = {
+  ...canvasBox,
+  transformOrigin: `${lakeCenter.x * 100}% ${lakeCenter.y * 100}%`,
+};
 
 export default function ObservatoryScene() {
   const sectionRef = useRef<HTMLElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const travelRef = useRef<HTMLDivElement>(null);
+  const skyRef = useRef<HTMLCanvasElement>(null);
+  const pondRef = useRef<HTMLCanvasElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
@@ -14,76 +27,136 @@ export default function ObservatoryScene() {
     return () => preference.removeEventListener("change", update);
   }, []);
   useEffect(() => {
-    const section = sectionRef.current, canvas = canvasRef.current;
-    if (!section || !canvas) return;
-    const renderer = createObservatoryRenderer(canvas);
-    if (!renderer) { setUnavailable(true); return; }
-    let request = 0, lastFrame = -Infinity, progress = 0, visible = true, dirty = true;
-    let seconds = 0, lastTick = 0;
+    const section = sectionRef.current, stage = stageRef.current, travel = travelRef.current;
+    const skyCanvas = skyRef.current, pondCanvas = pondRef.current;
+    if (!section || !stage || !travel || !skyCanvas || !pondCanvas) return;
+    const sky = createObservatoryRenderer(skyCanvas);
+    const pond = createPondRenderer(pondCanvas);
+    if (!sky) setUnavailable(true);
+
     const animated = !reducedMotion;
+    let journey = observatoryJourney(0);
+    let request = 0, lastFrame = -Infinity, lastTick = 0, visible = true;
+    let skySeconds = 0, pondSeconds = 0, dirty = true, needsMeasure = true;
+    let ripples: PondRipple[] = [];
+
+    const measure = () => {
+      const viewport = stage.getBoundingClientRect();
+      const offset = section.getBoundingClientRect().top - viewport.top;
+      const progress = observatoryProgress(offset, viewport.height + travel.offsetHeight, viewport.height);
+      const next = observatoryJourney(progress);
+      if ((journey.pondOpacity === 0 && next.pondOpacity > 0) ||
+          (journey.pondOpacity === 1 && next.pondOpacity < 1)) dirty = true;
+      journey = next;
+      const { titleOpacity } = observatoryFrame(journey.pullback);
+      stage.style.setProperty("--title-opacity", String(titleOpacity));
+      stage.style.setProperty("--title-shift", `${-24 * (1 - titleOpacity)}px`);
+      stage.style.setProperty("--lake-zoom", String(journey.zoom));
+      stage.style.setProperty("--lake-pan-x", `${journey.panX * 100}%`);
+      stage.style.setProperty("--lake-pan-y", `${journey.panY * 100}%`);
+      stage.style.setProperty("--pond-opacity", String(journey.pondOpacity));
+    };
+
     const tick = (timestamp: number) => {
       request = 0;
       if (!visible || document.hidden) { lastTick = 0; return; }
-      if (lastTick && animated) seconds += Math.min((timestamp - lastTick) / 1000, 0.1);
-      lastTick = timestamp;
-      if (dirty || (animated && timestamp - lastFrame >= 1000 / 24)) {
-        renderer.draw(progress, seconds, reducedMotion);
-        lastFrame = timestamp; dirty = false;
+      if (animated && needsMeasure) {
+        measure();
+        needsMeasure = false;
       }
-      if (animated) request = window.requestAnimationFrame(tick);
+      const showSky = reducedMotion || journey.pondOpacity < 1;
+      const showPond = reducedMotion || journey.pondOpacity > 0;
+      if (lastTick && animated) {
+        const elapsed = Math.min((timestamp - lastTick) / 1000, 0.1);
+        if (showSky) skySeconds += elapsed;
+        if (showPond) pondSeconds += elapsed;
+      }
+      lastTick = timestamp;
+      const frameInterval = 1000 / (showPond && !showSky ? 30 : 24);
+      const sinceDraw = timestamp - lastFrame;
+      if (dirty || (animated && sinceDraw >= frameInterval)) {
+        if (showSky) sky?.draw(journey.pullback, skySeconds, reducedMotion);
+        if (showPond) {
+          ripples = ripples.filter(({ started }) => pondSeconds - started < 9);
+          pond?.draw(pondSeconds, ripples, reducedMotion);
+        }
+        lastFrame = dirty ? timestamp : timestamp - sinceDraw % frameInterval;
+        dirty = false;
+      }
+      if (animated) request = requestAnimationFrame(tick);
     };
-    const render = () => {
-      dirty = true;
-      if (!request && visible && !document.hidden) request = window.requestAnimationFrame(tick);
+    const schedule = () => {
+      if (!request && visible && !document.hidden) request = requestAnimationFrame(tick);
     };
-    const measure = () => {
-      const rect = section.getBoundingClientRect();
-      const viewport = canvas.getBoundingClientRect();
-      progress = observatoryProgress(rect.top - viewport.top, rect.height, viewport.height);
-      const frame = observatoryFrame(progress, reducedMotion);
-      section.style.setProperty("--title-opacity", String(frame.titleOpacity));
-      section.style.setProperty("--title-shift", `${-24 * (1 - frame.titleOpacity)}px`);
-      render();
+    const onScroll = () => {
+      needsMeasure = true;
+      schedule();
     };
     const resize = () => {
-      const bounds = canvas.getBoundingClientRect();
-      renderer.resize(bounds.width, bounds.height, window.devicePixelRatio || 1);
-      measure();
+      const ratio = window.devicePixelRatio || 1;
+      sky?.resize(skyCanvas.clientWidth, skyCanvas.clientHeight, ratio);
+      pond?.resize(pondCanvas.clientWidth, pondCanvas.clientHeight, ratio);
+      dirty = true;
+      onScroll();
     };
     const visibility = () => {
       lastTick = 0;
-      if (document.hidden) { window.cancelAnimationFrame(request); request = 0; }
-      else render();
+      if (document.hidden) { cancelAnimationFrame(request); request = 0; }
+      else onScroll();
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (journey.pondOpacity < 1 || (event.target instanceof Element && event.target.closest("a"))) return;
+      const rect = pondCanvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width;
+      const y = (event.clientY - rect.top) / rect.height;
+      if (x < 0 || x > 1 || y < 0 || y > 1) return;
+      ripples = [...ripples.slice(-3), { x, y, started: pondSeconds }];
     };
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      if (visible) { measure(); lastTick = 0; }
-      else { window.cancelAnimationFrame(request); request = 0; lastTick = 0; }
+      lastTick = 0;
+      if (visible) onScroll();
+      else { cancelAnimationFrame(request); request = 0; }
     });
-    observer.observe(section);
+    if (animated) {
+      observer.observe(stage);
+      window.addEventListener("scroll", onScroll, { passive: true });
+      section.addEventListener("pointerdown", onPointer, { passive: true });
+    }
     const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(canvas);
-    window.addEventListener("scroll", measure, { passive: true });
+    resizeObserver.observe(skyCanvas);
+    resizeObserver.observe(pondCanvas);
+    resizeObserver.observe(travel);
     document.addEventListener("visibilitychange", visibility);
     resize();
     return () => {
-      window.cancelAnimationFrame(request);
-      observer.disconnect(); resizeObserver.disconnect();
-      window.removeEventListener("scroll", measure);
+      cancelAnimationFrame(request);
+      observer.disconnect();
+      resizeObserver.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      section.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [reducedMotion]);
 
   return <section ref={sectionRef} className="observatory" data-reduced-motion={reducedMotion} aria-label="A little perspective">
-    <div className="observatory-stage">
-      <canvas ref={canvasRef} className="observatory-canvas" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} aria-hidden="true" />
-      {unavailable && <pre className="observatory-fallback" aria-hidden="true">{`       .:xXXx:.
+    <div ref={stageRef} className="observatory-stage">
+      <div className="observatory-sky">
+        <canvas ref={skyRef} className="observatory-canvas" style={observatoryCanvasBox} aria-hidden="true" />
+        {unavailable && <pre className="observatory-fallback" aria-hidden="true">{`       .:xXXx:.
      .xX:    :Xx.
   .:xXXXXxxxxXXXXx:.
      'xX:    :Xx'
        ':xXXx:'`}</pre>}
-      <div className="hero-title"><h1>{name}</h1></div>
+        <div className="hero-title"><h1>{name}</h1></div>
+      </div>
+      <div className="pond-layer" aria-hidden="true">
+        <canvas ref={pondRef} className="pond-canvas" style={canvasBox} />
+        <div className="pond-shade" />
+      </div>
       <p className="sr-only">An orange black hole made of text characters. Scrolling pulls the view back to a grassy mountain peak with a telescope on the right. A valley and lake open below on the left, with the black hole reflected in the water.</p>
     </div>
+    <div ref={travelRef} className="observatory-travel" aria-hidden="true" />
+    <AboutSection />
   </section>;
 }

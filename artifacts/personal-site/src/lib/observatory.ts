@@ -26,6 +26,20 @@ export function observatoryFrame(progress: number, reducedMotion = false) {
   };
 }
 
+export const lakeCenter = { x: 0.28, y: 0.797 };
+
+export function observatoryJourney(progress: number) {
+  const descent = ease(0.6, 0.99, progress);
+  const pan = ease(0, 0.8, descent);
+  return {
+    pullback: clamp(progress / 0.55),
+    zoom: 13 ** descent,
+    panX: (0.5 - lakeCenter.x) * pan,
+    panY: (0.5 - lakeCenter.y) * pan,
+    pondOpacity: ease(0.51, 0.93, descent),
+  };
+}
+
 /** An eleven-second gust travels left to right, followed by a long quiet interval. */
 export function grassWind(seconds: number, position: number) {
   const cycle = ((seconds - clamp(position) * 5.5) % 28 + 28) % 28;
@@ -43,8 +57,8 @@ export function observatoryHill(x: number) {
 
 /** Positive inside the irregular, perspective-compressed lake on the left of the valley. */
 export function valleyLakeDepth(x: number, y: number) {
-  const u = (x - 0.28) / 0.265;
-  const center = 0.797 + Math.sin(u * 4.3) * 0.007 + Math.sin(u * 11) * 0.002;
+  const u = (x - lakeCenter.x) / 0.265;
+  const center = lakeCenter.y + Math.sin(u * 4.3) * 0.007 + Math.sin(u * 11) * 0.002;
   const v = (y - center) / 0.063;
   return 1 - u * u - v * v;
 }
@@ -181,7 +195,7 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
           ctx.fillStyle = "#4a8fc5"; ctx.globalAlpha = frame.landscape * (0.2 + seed * 0.12);
           ctx.fillText(".", x, y);
         }
-        const reflected = holeLight((x - cx) / (radius * 0.91), -(y - lift - height * 0.797) / (radius * 0.52), seed);
+        const reflected = holeLight((x - cx) / (radius * 0.91), -(y - lift - height * lakeCenter.y) / (radius * 0.52), seed);
         if (reflected > 0.09) {
           const power = Math.min(reflected, 1.3);
           ctx.fillStyle = colors[Math.min(127, Math.floor((power / 1.3) * 127))];
