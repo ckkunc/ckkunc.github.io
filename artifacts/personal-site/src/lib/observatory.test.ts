@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { grassWind, lakeCenter, observatoryFrame, observatoryHill, observatoryProgress, valleyLakeDepth } from "./observatory.ts";
+import { createObservatoryRenderer, grassWind, lakeCenter, observatoryFrame, observatoryHill, observatoryProgress, valleyLakeDepth } from "./observatory.ts";
 
 test("sticky travel uses actual viewport dimensions and clamps overscroll", () => {
   assert.equal(observatoryProgress(100, 1680, 800), 0);
@@ -40,6 +40,27 @@ test("reduced motion shows the landscape and name without a scroll animation", (
   assert.equal(still.pullback, 1); assert.equal(still.landscape, 1);
   assert.equal(still.titleOpacity, 1);
   assert.deepEqual(observatoryFrame(1, true), still);
+});
+test("the standalone black hole shows the same opening frame with reduced motion", () => {
+  const glyphs: [string, number, number, string][] = [];
+  const ctx = {
+    fillStyle: "",
+    setTransform() {},
+    fillRect() {},
+    fillText(glyph: string, x: number, y: number) { glyphs.push([glyph, x, y, this.fillStyle]); },
+  };
+  const canvas = {
+    getContext: () => ctx,
+    ownerDocument: { createElement: () => ({ getContext: () => ctx }) },
+  } as unknown as HTMLCanvasElement;
+  const renderer = createObservatoryRenderer(canvas, { openingOnly: true });
+  assert.ok(renderer);
+  renderer.resize(390, 844, 1);
+  renderer.draw(0, 0);
+  const opening = glyphs.splice(0);
+  assert.ok(opening.length > 200);
+  renderer.draw(1, 40, true);
+  assert.deepEqual(glyphs, opening);
 });
 test("grass has calm intervals and a gust travels across the hill", () => {
   for (const x of [0, 0.25, 0.5, 0.75, 1]) assert.equal(grassWind(0, x), 0);

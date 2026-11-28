@@ -1,13 +1,13 @@
 Portfolio asset provenance
 ==========================
 
-Observatory redesign
--------------------
+Black hole and archived observatory
+----------------------------------
 
-- `src/lib/observatory.ts` draws the black hole, stars, telescope, ridges, and grass with ASCII characters. Native scrolling controls the pullback, and slow orbital flow and occasional gusts animate the scene.
-- The left valley holds a blue lake with an inverted reflection of the black hole. The right hill supports a brass telescope with a finder scope and articulated tripod. Reduced motion shows a still landscape and name.
+- The homepage shows a centered ASCII black hole from `src/lib/observatory.ts`. Slow orbital motion animates the ring. Reduced motion shows a still frame.
+- `src/components/ObservatoryScene.tsx` retains the scroll-driven landscape, telescope, and pond for future use. The left valley holds a blue lake with an inverted reflection of the black hole.
 - `public/fonts/OpenAISans-Regular.woff2`: OpenAI Sans Regular, retrieved from OpenAI's official font CDN at https://cdn.openai.com/common/fonts/openai-sans/v2/OpenAISans-Regular.woff2. Typeface reference: https://openai.com/brand/.
-- `public/og.png`: a 1200 × 630 render of the actual opening character art with the site's name in OpenAI Sans.
+- `public/og.png`: a 1200 × 630 social preview of the ASCII black hole with the site's name in OpenAI Sans.
 - `public/favicon.svg`: a small, original vector black-hole mark.
 
 Build with `pnpm --filter @workspace/personal-site build`, type-check with `pnpm --filter @workspace/personal-site typecheck`, and run the scroll/reduced-motion/wind checks with `node --test artifacts/personal-site/src/lib/observatory.test.ts` from the repository root. Native macOS build packages are available alongside the existing Linux CI packages.
@@ -15,11 +15,11 @@ Build with `pnpm --filter @workspace/personal-site build`, type-check with `pnpm
 Valley lake and koi
 -------------------
 
-- The observatory scrolls out of view as the pond enters below it on the same page. `src/lib/pond.ts` draws the banks, stones, reeds, lily pads, and ripples using ASCII characters.
+- In the archived observatory scene, the pond follows the landscape as it scrolls out of view. `src/lib/pond.ts` draws the banks, stones, reeds, lily pads, and ripples using ASCII characters.
 - `src/lib/pond-layout.ts` defines the shoreline used by the renderer and the fish routes. Phones frame the pond above the About copy. Each koi drifts off its route, banks on turns, and changes depth on its own timing.
 - `src/lib/koi-art.ts` renders each moving silhouette as colored ASCII characters. Reduced motion shows a still frame.
 - `public/og-pond.png` is an archived 1200 × 630 render of the pond.
-- The About section sits beside the koi at `/#about`. The build generates a redirect for existing `/about/` links.
+- The archived About section sits beside the koi. The build redirects existing `/about/` links to the homepage.
 - Pond motion and ripple checks: `node --test artifacts/personal-site/src/lib/pond.test.ts`.
 
 Archived cassette assets

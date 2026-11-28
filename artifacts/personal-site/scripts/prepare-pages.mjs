@@ -6,10 +6,10 @@ await writeFile(new URL("index.html", about), `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="refresh" content="0; url=../#about" />
+    <meta http-equiv="refresh" content="0; url=../" />
     <link rel="canonical" href="https://chris-kim.dev/" />
     <title>Chris Kim</title>
   </head>
-  <body><a href="../#about">About Chris Kim</a></body>
+  <body><a href="../">Chris Kim</a></body>
 </html>
 `);

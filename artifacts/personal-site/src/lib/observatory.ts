@@ -279,7 +279,7 @@ function telescopeInk(document: Document, width: number, height: number, cellWid
 }
 
 /** A deterministic character field; scrolling changes the camera, not the artwork's identity. */
-export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
+export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOnly = false } = {}) {
   const context = canvas.getContext("2d", { alpha: false });
   const backdrop = canvas.ownerDocument.createElement("canvas");
   const backdropContext = backdrop.getContext("2d");
@@ -303,28 +303,33 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
   function resize(nextWidth: number, nextHeight: number, pixelRatio: number) {
     width = Math.max(1, nextWidth); height = Math.max(1, nextHeight);
     const ratio = clamp(pixelRatio, 1, 2);
-    canvas.width = backdrop.width = Math.round(width * ratio);
-    canvas.height = backdrop.height = Math.round(height * ratio);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    if (!openingOnly) {
+      backdrop.width = canvas.width;
+      backdrop.height = canvas.height;
+    }
     cellWidth = width < 600 ? 4.2 : width > 1600 ? 6.4 : 5.4;
     cellHeight = cellWidth * 1.75;
-    for (const target of [ctx, ink]) {
+    for (const target of openingOnly ? [ctx] : [ctx, ink]) {
       target.setTransform(ratio, 0, 0, ratio, 0, 0);
       target.font = `${cellWidth * 1.65}px Menlo, Consolas, monospace`;
       target.textAlign = "center";
       target.textBaseline = "middle";
     }
     samples = [];
+    for (let row = 1, y = cellHeight; y < height; row++, y += cellHeight) {
+      for (let column = 1, x = cellWidth; x < width; column++, x += cellWidth) {
+        samples.push({ x, y, seed: noise(column, row) });
+      }
+    }
+    if (openingOnly) return;
     const tuftCount = Math.ceil(width / 7);
     grass = Array.from({ length: tuftCount }, (_, i) => ({
       x: (i + noise(i, 61)) / tuftCount,
       depth: noise(i, 62) ** 1.35,
       seed: noise(i, 63),
     }));
-    for (let row = 1, y = cellHeight; y < height; row++, y += cellHeight) {
-      for (let column = 1, x = cellWidth; x < width; column++, x += cellWidth) {
-        samples.push({ x, y, seed: noise(column, row) });
-      }
-    }
     telescope = telescopeInk(canvas.ownerDocument, width, height, cellWidth * telescopeGlyphScale, cellHeight * telescopeGlyphScale);
     const ridges = [
       buildRidge(width, height, cellWidth * 1.4, distantRidge, middleRidge, {
@@ -413,15 +418,16 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
 
   function draw(progress: number, seconds = 0, reducedMotion = false) {
     if (!width || !height) return;
-    const frame = observatoryFrame(progress, reducedMotion);
+    const frame = observatoryFrame(openingOnly ? 0 : progress, !openingOnly && reducedMotion);
     const time = reducedMotion ? 0 : seconds;
     const revolution = time * 0.095;
     const tilt = Math.sin(time * 0.065) * 0.24;
     const turnCos = Math.cos(tilt), turnSin = Math.sin(tilt);
     const depth = 0.94 + Math.cos(time * 0.065) * 0.06;
-    const cx = mix(width * 0.56, width * 0.47, frame.pullback);
-    const cy = mix(height * 0.43, height * 0.24, frame.pullback);
-    const radius = mix(Math.min(width * 0.255, height * 0.285), Math.min(width * 0.047, height * 0.059), frame.pullback);
+    const cx = openingOnly ? width / 2 : mix(width * 0.56, width * 0.47, frame.pullback);
+    const cy = openingOnly ? height / 2 : mix(height * 0.43, height * 0.24, frame.pullback);
+    const radius = openingOnly ? Math.min(width * 0.216, height * 0.285) :
+      mix(Math.min(width * 0.255, height * 0.285), Math.min(width * 0.047, height * 0.059), frame.pullback);
     const holeLight = (screenX: number, screenY: number, seed: number) => {
       const bx = screenX * turnCos + screenY * turnSin;
       const by = (-screenX * turnSin + screenY * turnCos) / depth;

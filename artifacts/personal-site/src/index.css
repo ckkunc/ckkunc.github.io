@@ -10,6 +10,9 @@ a { color:inherit; text-decoration:none; -webkit-tap-highlight-color:transparent
 a:focus-visible { outline:2px solid #a4b897; outline-offset:6px; }
 ::selection { background:#835332; color:#fff4e5; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.black-hole-page { position:relative; height:100svh; height:100dvh; overflow:hidden; }
+.black-hole-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; }
+.black-hole-fallback { position:absolute; inset:0; display:grid; place-items:center; margin:0; color:var(--accent); font:400 clamp(12px,2vw,24px)/1.3 monospace; }
 .personal-site { padding-top:var(--nav-height); --scene-height:calc(100svh - var(--nav-height)); }
 .observatory { position:relative; isolation:isolate; height:calc(var(--scene-height) + 125svh); }
 .observatory-stage { position:sticky; top:var(--nav-height); height:var(--scene-height); overflow:hidden; background:#080909; }
