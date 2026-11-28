@@ -1,4 +1,4 @@
-import { createKoiArtwork, drawKoi } from "./koi-art.ts";
+import { drawKoi } from "./koi-art.ts";
 import { createKoiSchool, sampleKoi, type Koi } from "./koi.ts";
 
 const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n));
@@ -29,7 +29,7 @@ export function createPondRenderer(canvas: HTMLCanvasElement) {
   let cells: Cell[] = [];
   let background: CanvasGradient | string = "#071212";
   const glints = Array.from({ length: 235 }, (_, i) => ({ x: noise(i, 41), y: noise(i, 42), brightness: noise(i, 43), phase: noise(i, 44) * Math.PI * 2 }));
-  let school: { koi: Koi; artwork: ReturnType<typeof createKoiArtwork> }[] = [];
+  let school: Koi[] = [];
 
   function resize(w: number, h: number, pixelRatio: number) {
     width = Math.max(1, w); height = Math.max(1, h);
@@ -38,13 +38,11 @@ export function createPondRenderer(canvas: HTMLCanvasElement) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     cellW = width < 600 ? 3.6 : width > 1700 ? 5.4 : 4.6;
     cellH = cellW * 1.55;
-    school = createKoiSchool(width, height).map(koi => ({
-      koi, artwork: createKoiArtwork(koi.pattern, koi.length, cellW),
-    }));
+    school = createKoiSchool(width, height);
     ctx.font = `${cellW * 1.65}px Menlo, Consolas, monospace`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     const glow = ctx.createRadialGradient(width * 0.75, height * 0.4, 0, width * 0.68, height * 0.45, Math.max(width, height) * 0.8);
-    glow.addColorStop(0, "#102522"); glow.addColorStop(0.6, "#091817"); glow.addColorStop(1, "#060d0e");
+    glow.addColorStop(0, "#13282a"); glow.addColorStop(0.6, "#0c1d22"); glow.addColorStop(1, "#071317");
     background = glow;
     cells = [];
     for (let row = 1, y = cellH; y < height; row++, y += cellH) {
@@ -128,15 +126,17 @@ export function createPondRenderer(canvas: HTMLCanvasElement) {
     }
   }
 
-  function draw(seconds: number, ripples: PondRipple[] = [], reducedMotion = false) {
+  function draw(seconds: number, ripples: PondRipple[] = [], reducedMotion = false, koiOpacity = 1) {
     if (!width || !height) return;
     const time = reducedMotion ? 0 : seconds;
     ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.fillStyle = background; ctx.fillRect(0, 0, width, height);
     surface(time, reducedMotion ? [] : ripples);
     lilyPads(time);
-    const swimming = school.map(fish => ({ ...fish, pose: sampleKoi(fish.koi, time) }));
-    swimming.sort((a, b) => a.pose.surface - b.pose.surface);
-    for (const { koi, artwork, pose } of swimming) drawKoi(ctx, koi, artwork, pose, clarity);
+    if (koiOpacity > 0) {
+      const swimming = school.map(koi => ({ koi, pose: sampleKoi(koi, time) }));
+      swimming.sort((a, b) => a.pose.surface - b.pose.surface);
+      for (const { koi, pose } of swimming) drawKoi(ctx, koi, pose, clarity(pose.x, pose.y) * koiOpacity);
+    }
     reflections(time);
     ctx.globalAlpha = 1;
   }

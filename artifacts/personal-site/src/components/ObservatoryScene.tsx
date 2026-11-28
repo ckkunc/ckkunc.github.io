@@ -78,7 +78,7 @@ export default function ObservatoryScene() {
         if (showSky) sky?.draw(journey.pullback, skySeconds, reducedMotion);
         if (showPond) {
           ripples = ripples.filter(({ started }) => pondSeconds - started < 9);
-          pond?.draw(pondSeconds, ripples, reducedMotion);
+          pond?.draw(pondSeconds, ripples, reducedMotion, reducedMotion ? 1 : journey.koiOpacity);
         }
         lastFrame = dirty ? timestamp : timestamp - sinceDraw % frameInterval;
         dirty = false;
@@ -154,7 +154,7 @@ export default function ObservatoryScene() {
         <canvas ref={pondRef} className="pond-canvas" style={canvasBox} />
         <div className="pond-shade" />
       </div>
-      <p className="sr-only">An orange black hole made of text characters. Scrolling pulls the view back to a grassy mountain peak with a telescope on the right. A valley and lake open below on the left, with the black hole reflected in the water.</p>
+      <p className="sr-only">An orange black hole made of text characters. Scrolling pulls the view back to layered mountain ridges and a brass telescope on a grassy hill. The black hole is reflected in the blue lake below.</p>
     </div>
     <div ref={travelRef} className="observatory-travel" aria-hidden="true" />
     <AboutSection />

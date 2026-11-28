@@ -31,12 +31,14 @@ export const lakeCenter = { x: 0.28, y: 0.797 };
 export function observatoryJourney(progress: number) {
   const descent = ease(0.6, 0.99, progress);
   const pan = ease(0, 0.8, descent);
+  const pondOpacity = ease(0.57, 0.94, descent);
   return {
     pullback: clamp(progress / 0.55),
-    zoom: 13 ** descent,
+    zoom: 6 ** descent,
     panX: (0.5 - lakeCenter.x) * pan,
     panY: (0.5 - lakeCenter.y) * pan,
-    pondOpacity: ease(0.51, 0.93, descent),
+    pondOpacity,
+    koiOpacity: ease(0.65, 1, pondOpacity),
   };
 }
 
@@ -48,28 +50,194 @@ export function grassWind(seconds: number, position: number) {
   return envelope * (0.82 + 0.18 * Math.sin(seconds * 0.72 - position * 3));
 }
 
-/** The foreground rises into a sharper peak on its left shoulder; the telescope side stays put. */
 export function observatoryHill(x: number) {
-  const original = 0.94 - 0.15 * Math.exp(-Math.pow((x - 0.75) / 0.34, 2)) + 0.02 * Math.sin(x * 8);
-  if (x >= 0.73) return original;
-  return original - 0.043 * gaussian(x - 0.635, 0.0035) * (1 - ease(0.66, 0.73, x));
+  return 0.91 - 0.214 * gaussian(x - 0.79, 0.062) - 0.05 * gaussian(x - 0.63, 0.0045)
+    + 0.018 * Math.sin(x * 8) + 0.026 * gaussian(x - 0.27, 0.022);
 }
+
+function distantRidge(x: number) {
+  return 0.55 - 0.126 * gaussian(x - 0.13, 0.017) - 0.108 * gaussian(x - 0.79, 0.024)
+    + 0.042 * gaussian(x - 0.36, 0.032) + 0.016 * Math.sin(x * 22) + 0.008 * Math.cos(x * 57)
+    + 0.0035 * Math.sin(x * 113) + 0.002 * Math.cos(x * 171);
+}
+
+function middleRidge(x: number) {
+  return 0.694 - 0.094 * gaussian(x - 0.075, 0.014) - 0.097 * gaussian(x - 0.86, 0.020)
+    + 0.053 * gaussian(x - 0.30, 0.032) + 0.016 * Math.sin(x * 17 + 0.5) + 0.008 * Math.cos(x * 37);
+}
+
+const lakeWidth = 0.265;
+const lakeHeight = 0.067;
+const shorelineCenter = (u: number) => lakeCenter.y + Math.sin(u * 4.3) * 0.007 + Math.sin(u * 11) * 0.002;
 
 /** Positive inside the irregular, perspective-compressed lake on the left of the valley. */
 export function valleyLakeDepth(x: number, y: number) {
-  const u = (x - lakeCenter.x) / 0.265;
-  const center = lakeCenter.y + Math.sin(u * 4.3) * 0.007 + Math.sin(u * 11) * 0.002;
-  const v = (y - center) / 0.063;
+  const u = (x - lakeCenter.x) / lakeWidth;
+  const v = (y - shorelineCenter(u)) / lakeHeight;
   return 1 - u * u - v * v;
 }
 
 type Point = { x: number; y: number };
 type Sample = Point & { seed: number };
-type Line = { from: Point; to: Point; width: number };
-function distanceToLine(x: number, y: number, { from, to }: Line) {
-  const dx = to.x - from.x, dy = to.y - from.y;
-  const t = clamp(((x - from.x) * dx + (y - from.y) * dy) / (dx * dx + dy * dy));
-  return Math.hypot(x - from.x - t * dx, y - from.y - t * dy);
+type Ink = Point & { glyph: string; color: string; opacity: number };
+
+function trace(ctx: CanvasRenderingContext2D, points: Point[]) {
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+}
+
+function gradient(ctx: CanvasRenderingContext2D, from: number, to: number, colors: string[]) {
+  const fill = ctx.createLinearGradient(0, from, 0, to);
+  colors.forEach((color, i) => fill.addColorStop(i / (colors.length - 1), color));
+  return fill;
+}
+
+function buildRidge(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  step: number,
+  top: (x: number) => number,
+  bottom: (x: number) => number,
+  palette: { terrain: string[]; edge: string; ink: string },
+  folds: ReadonlyArray<readonly [start: number, run: number, length: number]>,
+) {
+  const points: Point[] = [];
+  const marks: Ink[] = [];
+  const columns = Math.ceil(width / step);
+  for (let i = 0; i <= columns; i++) {
+    const u = i / columns;
+    const x = u * width, y = top(u) * height;
+    points.push({ x, y });
+    const bank = (bottom(u) - top(u)) * height;
+    if (bank < 0) continue;
+    const slope = (top(u + 0.003) - top(u - 0.003)) * height / (width * 0.006);
+    const seam = noise(i, 32);
+    if (seam > 0.22) {
+      const glyph = slope < -0.24 ? "/" : slope > 0.24 ? "\\" : seam > 0.63 ? "_" : ".";
+      marks.push({ x, y: y + step * 0.7, glyph, color: palette.edge, opacity: 0.24 + seam * 0.17 });
+    }
+    for (let strand = 0; strand < 3; strand++) {
+      const seed = noise(i, 38 + strand);
+      const band = 0.17 + strand * 0.23 + 0.09 * Math.sin(u * (26 + strand * 6) + strand * 1.7);
+      if (bank < step * 6 || seed < 0.28 + strand * 0.13) continue;
+      const glyph = seed > 0.86 ? "/" : seed > 0.6 ? "·" : ".";
+      marks.push({ x, y: y + bank * band + (seed - 0.5) * step, glyph, color: palette.ink, opacity: 0.12 + seed * 0.15 });
+    }
+    const grit = noise(i, 55);
+    if (grit > 0.36 && bank > step * 3) {
+      marks.push({ x, y: y + bank * (0.1 + noise(i, 56) * 0.84), glyph: grit > 0.7 ? "·" : ".", color: palette.ink, opacity: 0.15 });
+    }
+  }
+  for (const [start, run, length] of folds) {
+    const count = Math.ceil(length * height / (step * 1.08));
+    for (let i = 1; i <= count; i++) {
+      const t = i / count;
+      const u = start + run * t ** 1.24;
+      const y = top(start) * height + length * height * t;
+      if (y < top(u) * height + step || y > bottom(u) * height - step) continue;
+      const seed = noise(i, start * 171);
+      if (seed < 0.19) continue;
+      marks.push({
+        x: u * width, y, glyph: seed > 0.52 ? (run > 0 ? "\\" : "/") : "·",
+        color: palette.ink, opacity: (1 - t) * 0.14 + 0.14,
+      });
+    }
+  }
+  points.push({ x: width, y: height }, { x: 0, y: height });
+  return { points, marks, fill: gradient(ctx, height * 0.42, height, palette.terrain) };
+}
+
+function drawTelescope(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const scale = clamp(Math.min(width / 1090, height / 740), 0.60, 1.18);
+  const anchor = 0.77;
+  const ground = observatoryHill(anchor) * height;
+  const foot = (x: number) => (observatoryHill(anchor + x * scale / width) * height - ground) / scale;
+  ctx.save();
+  ctx.translate(anchor * width, ground);
+  ctx.scale(scale, scale);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const strut = (points: Point[], color: string, weight: number) => {
+    trace(ctx, points);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = weight;
+    ctx.stroke();
+  };
+  const shape = (points: Point[], fill: string | CanvasGradient) => {
+    trace(ctx, points);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  const disk = (x: number, y: number, rx: number, ry: number, fill: string) => {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  ctx.save();
+  ctx.translate(-5, 5);
+  ctx.scale(73, 10);
+  const shadow = ctx.createRadialGradient(0, 0, 0.12, 0, 0, 1);
+  shadow.addColorStop(0, "#14201ca8");
+  shadow.addColorStop(1, "#14201c00");
+  ctx.fillStyle = shadow;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+  const hub = { x: -13, y: -87 };
+  const legs = [
+    { x: -57, y: foot(-57) + 1 },
+    { x: 39, y: foot(39) + 1 },
+    { x: 2, y: foot(2) + 12 },
+  ];
+  const brace = legs.map(leg => ({ x: mix(hub.x, leg.x, 0.5), y: mix(hub.y, leg.y, 0.5) }));
+  strut([brace[0], brace[2], brace[1]], "#5b655e", 2);
+  for (const [i, leg] of legs.entries()) {
+    const heel = brace[i];
+    strut([hub, leg], "#202b28", 6.6);
+    strut([hub, heel], i === 2 ? "#9d9279" : "#747763", 3.4);
+    strut([heel, leg], i === 2 ? "#6b786d" : "#59685d", 2);
+    disk(heel.x, heel.y, 2.5, 2.5, "#b0a484");
+    strut([{ x: leg.x - 3.8, y: leg.y }, { x: leg.x + 3.8, y: leg.y }], "#626b5d", 2.8);
+  }
+  strut([hub, { x: -15, y: -123 }], "#585c50", 10);
+  strut([hub, { x: -16, y: -119 }], "#8f8e76", 4);
+  strut([{ x: -13, y: -93 }, { x: 23, y: -70 }], "#6f7b6d", 2);
+  disk(25, -69, 4.2, 2.8, "#aaa685");
+  disk(hub.x, hub.y, 8, 6, "#343f37");
+  disk(hub.x, hub.y, 3.6, 3.6, "#b9ab88");
+
+  ctx.translate(-118, -178);
+  ctx.rotate(0.59);
+  const metal = gradient(ctx, -14, 13, ["#a29c82", "#767c6e", "#48564e"]);
+  shape([
+    { x: -5, y: -15 }, { x: 18, y: -14 }, { x: 29, y: -10 },
+    { x: 110, y: -10 }, { x: 131, y: -8 }, { x: 131, y: 8 },
+    { x: 110, y: 10 }, { x: 29, y: 10 }, { x: 18, y: 14 }, { x: -5, y: 15 },
+  ], metal);
+  strut([{ x: 29, y: -6.8 }, { x: 117, y: -6.8 }], "#aaa78f", 1.4);
+  strut([{ x: 31, y: 6.7 }, { x: 116, y: 6.7 }], "#485b53", 1.5);
+  for (const [x, weight, halfHeight] of [[14, 2.6, 14], [32, 2.4, 10], [88, 3.8, 10], [116, 3.1, 9], [126, 2.6, 8]]) {
+    strut([{ x, y: -halfHeight }, { x, y: halfHeight }], "#424e46", weight);
+    strut([{ x: x + 1.4, y: -halfHeight }, { x: x + 1.4, y: halfHeight }], "#c1ad87", 1.25);
+  }
+  strut([{ x: 132, y: 0 }, { x: 148, y: 0 }], "#a09277", 8);
+  strut([{ x: 149, y: -6 }, { x: 149, y: 6 }], "#59685f", 5);
+  disk(109, 11, 4.5, 4, "#a18d70");
+  strut([{ x: 53, y: -10 }, { x: 53, y: -22 }], "#5a695a", 2.4);
+  strut([{ x: 79, y: -10 }, { x: 79, y: -22 }], "#5a695a", 2.4);
+  strut([{ x: 42, y: -22 }, { x: 88, y: -22 }], "#87917f", 6);
+  strut([{ x: 46, y: -24 }, { x: 85, y: -24 }], "#a3a990", 1.2);
+  disk(-6, 0, 6.4, 16.8, "#b9ab8a");
+  disk(-7.5, 0, 4.2, 13.5, "#233a42");
+  disk(-8.75, -4, 1.2, 6, "#779693");
+  ctx.font = "6px Menlo, Consolas, monospace";
+  ctx.fillStyle = "#d1c6a6";
+  for (let x = 39; x < 111; x += 5) ctx.fillText(x % 3 === 0 ? "=" : ".", x, 0);
+  ctx.restore();
 }
 
 /** A deterministic character field; scrolling changes the camera, not the artwork's identity. */
@@ -80,6 +248,11 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
   let width = 0, height = 0, cellWidth = 5.6, cellHeight = 10;
   let samples: Sample[] = [];
   let grass: Array<{ x: number; depth: number; seed: number }> = [];
+  let ridges: ReturnType<typeof buildRidge>[] = [];
+  let shoreline: Point[] = [];
+  let water: Array<Sample & { edge: number; sheen: boolean }> = [];
+  let skyFill: CanvasGradient;
+  let waterFill: CanvasGradient;
   const stars = Array.from({ length: 240 }, (_, i) => ({
     x: noise(i + 37, 1), y: noise(i + 37, 2) * 0.78,
     brightness: noise(i + 37, 3), shape: noise(i + 37, 4),
@@ -100,7 +273,7 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
     ctx.font = `${cellWidth * 1.65}px Menlo, Consolas, monospace`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     samples = [];
-    const tuftCount = Math.ceil(width / 6);
+    const tuftCount = Math.ceil(width / 7);
     grass = Array.from({ length: tuftCount }, (_, i) => ({
       x: (i + noise(i, 61)) / tuftCount,
       depth: noise(i, 62) ** 1.35,
@@ -109,6 +282,83 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
     for (let row = 1, y = cellHeight; y < height; row++, y += cellHeight) {
       for (let column = 1, x = cellWidth; x < width; column++, x += cellWidth) {
         samples.push({ x, y, seed: noise(column, row) });
+      }
+    }
+    skyFill = gradient(ctx, 0, height * 0.63, ["#090c0e", "#0c1216", "#172125"]);
+    waterFill = gradient(ctx, height * (lakeCenter.y - lakeHeight), height * (lakeCenter.y + lakeHeight), [
+      "#192f3d", "#1b3949", "#142d3b",
+    ]);
+    ridges = [
+      buildRidge(ctx, width, height, cellWidth * 1.4, distantRidge, middleRidge, {
+        terrain: ["#29343a", "#202c31", "#172225"], edge: "#7f9191", ink: "#67797b",
+      }, [
+        [0.14, -0.073, 0.13], [0.16, 0.08, 0.16], [0.20, 0.08, 0.14],
+        [0.785, -0.091, 0.17], [0.805, 0.065, 0.16], [0.835, 0.105, 0.19],
+      ]),
+      buildRidge(ctx, width, height, cellWidth * 1.35, middleRidge, observatoryHill, {
+        terrain: ["#2f3d3e", "#253736", "#172827"], edge: "#6b867a", ink: "#658476",
+      }, [[0.065, -0.045, 0.14], [0.115, 0.075, 0.15], [0.85, 0.091, 0.13]]),
+      buildRidge(ctx, width, height, cellWidth * 1.2, observatoryHill, () => 1, {
+        terrain: ["#344535", "#293b2c", "#1b2b23"], edge: "#8c9a77", ink: "#688461",
+      }, [[0.66, -0.12, 0.22], [0.70, -0.072, 0.18], [0.86, 0.09, 0.17]]),
+    ];
+    shoreline = Array.from({ length: 128 }, (_, i) => {
+      const angle = i / 128 * Math.PI * 2;
+      const u = Math.cos(angle);
+      return {
+        x: (lakeCenter.x + u * lakeWidth) * width,
+        y: (shorelineCenter(u) + lakeHeight * Math.sin(angle)) * height,
+      };
+    });
+    water = [];
+    for (const sample of samples) {
+      const x = sample.x / width, y = sample.y / height;
+      const edge = valleyLakeDepth(x, y);
+      if (edge < 0 || y >= observatoryHill(x)) continue;
+      const band = (y - shorelineCenter((x - lakeCenter.x) / lakeWidth)) / lakeHeight;
+      const sheen = Math.abs(band + 0.65) < 0.058 || Math.abs(band + 0.30) < 0.052 ||
+        Math.abs(band - 0.34) < 0.052 || Math.abs(band - 0.63) < 0.058;
+      water.push({ ...sample, edge, sheen });
+    }
+  }
+
+  function paintRidge(ridge: (typeof ridges)[number], opacity: number) {
+    trace(ctx, ridge.points);
+    ctx.closePath();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = ridge.fill;
+    ctx.fill();
+    for (const mark of ridge.marks) {
+      ctx.globalAlpha = opacity * mark.opacity;
+      ctx.fillStyle = mark.color;
+      ctx.fillText(mark.glyph, mark.x, mark.y);
+    }
+  }
+
+  function paintGrass(seconds: number, opacity: number) {
+    const heightScale = clamp(height / 760, 0.72, 1.22);
+    for (const tuft of grass) {
+      const horizon = observatoryHill(tuft.x) * height;
+      const baseY = horizon + tuft.depth * (height - horizon + 14);
+      const cluster = 0.58 + 0.27 * Math.sin(tuft.x * 52) + 0.15 * Math.cos(tuft.x * 115);
+      if (tuft.seed > 0.43 + cluster * 0.55) continue;
+      const wind = grassWind(seconds, tuft.x);
+      for (let blade = 0; blade < 3; blade++) {
+        const seed = noise(tuft.seed * 100 + blade, 73);
+        const bladeHeight = (7 + tuft.depth * 35) * (0.47 + seed * 0.48 + cluster * 0.38) * heightScale;
+        const rootX = tuft.x * width + (blade - 1) * (2 + tuft.depth * 5);
+        const bend = (seed - 0.45) * bladeHeight * 0.44 + wind * bladeHeight * (0.28 + seed * 0.1);
+        const steps = Math.max(2, Math.ceil(bladeHeight / (cellHeight * 0.83)));
+        ctx.fillStyle = seed > 0.79 ? "#82906b" : tuft.depth > 0.48 ? "#6b815b" : "#506749";
+        ctx.globalAlpha = opacity * (0.34 + tuft.depth * 0.24 + seed * 0.09);
+        for (let step = 0; step <= steps; step++) {
+          const t = step / steps;
+          const x = rootX + bend * t * t, y = baseY - bladeHeight * t;
+          if (y > height) continue;
+          const slope = 2 * bend * t / bladeHeight;
+          const glyph = step === steps ? "'" : slope > 0.14 ? "/" : slope < -0.14 ? "\\" : "|";
+          ctx.fillText(glyph, x, y);
+        }
       }
     }
   }
@@ -141,6 +391,11 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
     };
     ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.fillStyle = "#080909";
     ctx.fillRect(0, 0, width, height);
+    if (frame.landscape > 0) {
+      ctx.globalAlpha = frame.landscape;
+      ctx.fillStyle = skyFill;
+      ctx.fillRect(0, 0, width, height);
+    }
     for (let i = 0; i < stars.length; i++) {
       const star = stars[i];
       if (width < 600 && star.brightness > 0.66) continue;
@@ -151,60 +406,42 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
       ctx.fillStyle = star.shape > 0.93 ? "#edd2b0" : "#a9b5b4";
       ctx.fillText(star.shape > 0.965 ? "+" : star.shape > 0.88 ? "*" : ".", x, y);
     }
-    const lift = (1 - frame.landscape) * height * 0.4;
-    const farHorizon = (x: number) => height * (0.66 + 0.022 * Math.sin(x * 21) + 0.014 * Math.cos(x * 39)
-      + (1 - ease(0.48, 0.6, x)) * (-0.065 * gaussian(x - 0.06, 0.012) + 0.025 * gaussian(x - 0.3, 0.018))) + lift;
-    const middleHorizon = (x: number) => {
-      const original = 0.76 + 0.035 * Math.sin(x * 9 + 1) + 0.012 * Math.sin(x * 27);
-      const valley = 0.685 + 0.14 * gaussian(x - 0.28, 0.031) + 0.008 * Math.sin(x * 36);
-      return height * mix(valley, original, ease(0.48, 0.6, x)) + lift;
-    };
-    const hill = (x: number) => height * observatoryHill(x) + lift;
     if (frame.landscape > 0) {
-      for (const { x, y, seed } of samples) {
-        const nx = x / width, far = farHorizon(nx), middle = middleHorizon(nx), near = hill(nx);
-        if (y < far - cellHeight) continue;
-        if (y < near) {
-          if (seed > 0.29 && Math.abs(y - far) > cellHeight && Math.abs(y - middle) > cellHeight) continue;
-          ctx.fillStyle = y < middle ? "#818e83" : "#52654c";
-          ctx.globalAlpha = frame.landscape * (Math.abs(y - far) < cellHeight ? 0.39 : y > middle ? 0.22 : 0.11);
-          ctx.fillText(Math.abs(y - far) < cellHeight ? (seed > 0.5 ? "^" : ".") : seed > 0.15 ? ":" : ".", x, y);
-        } else {
-          const edge = y - near;
-          if (edge > cellHeight * 2 && seed > 0.64) continue;
-          ctx.globalAlpha = frame.landscape * (edge < cellHeight * 1.6 ? 0.57 : 0.11 + seed * 0.24);
-          ctx.fillStyle = edge < cellHeight * 1.6 ? "#4f7550" : "#355b3b";
-          ctx.fillText(edge < cellHeight * 1.6 ? (seed > 0.6 ? '"' : "^") : seed > 0.47 ? ";" : seed > 0.25 ? "," : ".", x, y);
+      ctx.save();
+      ctx.translate(0, (1 - frame.landscape) * height * 0.55);
+      paintRidge(ridges[0], frame.landscape);
+      paintRidge(ridges[1], frame.landscape);
+
+      trace(ctx, shoreline);
+      ctx.closePath();
+      ctx.globalAlpha = frame.landscape;
+      ctx.fillStyle = waterFill;
+      ctx.fill();
+      ctx.globalAlpha = frame.landscape * 0.48;
+      ctx.lineWidth = 1.35;
+      ctx.strokeStyle = "#52666a";
+      ctx.stroke();
+
+      // Small horizontal glints leave the blue water calm around the reflection.
+      for (const { x, y, seed, edge, sheen } of water) {
+        if ((sheen && seed > 0.43) || seed > 0.94 || (edge < 0.045 && seed > 0.5)) {
+          ctx.fillStyle = sheen ? "#8da2a9" : "#7c9aa7";
+          ctx.globalAlpha = frame.landscape * (sheen ? 0.16 + seed * 0.13 : 0.19);
+          ctx.fillText(sheen && seed > 0.66 ? "–" : ".", x, y);
         }
-      }
-      // A calm blue surface holds an undistorted, inverted reflection of the same black hole.
-      for (const { x, y, seed } of samples) {
-        const nx = x / width, ny = (y - lift) / height;
-        if (nx > 0.56 || ny < 0.72 || ny > 0.88) continue;
-        const lake = valleyLakeDepth(nx, ny);
-        if (lake < -0.045 || y >= hill(nx)) continue;
-        if (lake < 0.06) {
-          ctx.fillStyle = "#467cab"; ctx.globalAlpha = frame.landscape * (0.38 + seed * 0.18);
-          ctx.fillText(seed > 0.55 ? ":" : ".", x, y);
-          continue;
-        }
-        ctx.fillStyle = "#0b2947";
-        ctx.globalAlpha = frame.landscape * (0.5 + Math.min(lake, 1) * 0.18);
-        ctx.fillRect(x - cellWidth * 0.5, y - cellHeight * 0.5, cellWidth, cellHeight);
-        if (seed > 0.7) {
-          ctx.fillStyle = "#4a8fc5"; ctx.globalAlpha = frame.landscape * (0.2 + seed * 0.12);
-          ctx.fillText(".", x, y);
-        }
-        const reflected = holeLight((x - cx) / (radius * 0.91), -(y - lift - height * lakeCenter.y) / (radius * 0.52), seed);
+        const reflected = holeLight((x - cx) / (radius * 0.91), -(y - height * lakeCenter.y) / (radius * 0.52), seed);
         if (reflected > 0.09) {
           const power = Math.min(reflected, 1.3);
           ctx.fillStyle = colors[Math.min(127, Math.floor((power / 1.3) * 127))];
-          ctx.globalAlpha = frame.landscape * Math.min(0.8, power * 0.72 + 0.14);
+          ctx.globalAlpha = frame.landscape * Math.min(0.78, power * 0.69 + 0.14);
           ctx.fillText(ramp[Math.min(ramp.length - 1, Math.floor(power * 8))], x, y);
-        } else if (seed > 0.985) {
-          ctx.fillStyle = "#b0d5f1"; ctx.globalAlpha = frame.landscape * 0.34; ctx.fillText(".", x, y);
         }
       }
+      paintRidge(ridges[2], frame.landscape);
+      paintGrass(time, frame.landscape);
+      ctx.globalAlpha = frame.landscape;
+      drawTelescope(ctx, width, height);
+      ctx.restore();
     }
     for (const { x, y, seed } of samples) {
       const screenX = (x - cx) / radius, screenY = (y - cy) / (radius * 0.96);
@@ -215,58 +452,6 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement) {
       ctx.globalAlpha = Math.min(1, power + 0.17);
       ctx.shadowColor = "#ff782b"; ctx.shadowBlur = power > 0.68 ? 3 : 0;
       ctx.fillText(ramp[Math.min(ramp.length - 1, Math.floor(power * 8))], x, y);
-    }
-    ctx.shadowBlur = 0;
-    if (frame.landscape > 0) {
-      // Rooted blades bend along their length; gusts move through clumps rather than flickering pixels.
-      for (const tuft of grass) {
-        const horizon = hill(tuft.x);
-        const baseY = horizon + tuft.depth * (height - horizon + 30);
-        const wind = reducedMotion ? 0 : grassWind(time, tuft.x);
-        const heightScale = clamp(height / 800, 0.78, 1.25);
-        for (let blade = 0; blade < 3; blade++) {
-          const seed = noise(tuft.seed * 100 + blade, 73);
-          const bladeHeight = (9 + tuft.depth * 49) * (0.58 + seed * 0.65) * heightScale;
-          const rootX = tuft.x * width + (blade - 1) * (2 + tuft.depth * 5);
-          const bend = (seed - 0.5) * bladeHeight * 0.22 + wind * bladeHeight * (0.24 + seed * 0.1);
-          const steps = Math.max(2, Math.ceil(bladeHeight / (cellHeight * 0.76)));
-          ctx.fillStyle = tuft.depth > 0.4 ? "#4a7042" : "#3b5d3b";
-          ctx.globalAlpha = frame.landscape * (0.4 + tuft.depth * 0.18 + wind * 0.06);
-          for (let step = 0; step <= steps; step++) {
-            const t = step / steps;
-            const x = rootX + bend * t * t, y = baseY - bladeHeight * t;
-            if (y > height || y < 0) continue;
-            const slope = (2 * bend * t) / bladeHeight;
-            const glyph = step === steps ? "'" : slope > 0.12 ? "/" : slope < -0.12 ? "\\" : "|";
-            ctx.fillText(glyph, x, y);
-          }
-        }
-      }
-      const scale = clamp(Math.min(width / 1050, height / 750), 0.58, 1.2);
-      const anchor = { x: width * 0.77, y: hill(0.77) - height * 0.007 };
-      const point = (x: number, y: number): Point => ({ x: anchor.x + x * scale, y: anchor.y + y * scale });
-      const tip = point(-123, -175), end = point(-10, -102), hub = point(-48, -78);
-      const tube: Line = { from: tip, to: end, width: 10 * scale };
-      const lines: Line[] = [
-        { from: point(-48, -103), to: hub, width: 4 * scale },
-        { from: hub, to: point(-101, 1), width: 3 * scale },
-        { from: hub, to: point(13, 7), width: 3 * scale },
-        { from: hub, to: point(-39, 12), width: 2.6 * scale },
-        { from: point(-78, -27), to: point(-12, -27), width: 1.8 * scale },
-        { from: end, to: point(6, -91), width: 4 * scale },
-        { from: point(-103, -179), to: point(-81, -165), width: 2 * scale },
-      ];
-      for (const { x, y, seed } of samples) {
-        if (x < anchor.x - 143 * scale || x > anchor.x + 24 * scale || y < anchor.y - 190 * scale || y > anchor.y + 19 * scale) continue;
-        const barrel = distanceToLine(x, y, tube) < tube.width;
-        const lens = Math.hypot(x - tip.x, y - tip.y) < 12 * scale;
-        const joint = Math.hypot(x - hub.x, y - hub.y) < 6 * scale;
-        const hardware = lines.some(line => distanceToLine(x, y, line) < Math.max(line.width, cellWidth * 0.58));
-        if (!barrel && !lens && !hardware && !joint) continue;
-        ctx.globalAlpha = frame.landscape * 0.97;
-        ctx.fillStyle = barrel || lens ? "#ddc5a2" : "#af9781";
-        ctx.fillText(lens ? "@" : barrel ? (seed > 0.5 ? "#" : "=") : joint ? "O" : y > hub.y ? (x < hub.x ? "/" : "\\") : "+", x, y);
-      }
     }
     ctx.globalAlpha = 1; ctx.shadowBlur = 0;
   }

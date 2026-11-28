@@ -4,8 +4,8 @@ Portfolio asset provenance
 Observatory redesign
 -------------------
 
-- The black hole, stars, telescope, hills, and grass are procedural character art in `src/lib/observatory.ts`. No image or video is loaded for the scene. Native scrolling controls the pullback; slow orbital flow and occasional travelling gusts animate the scene. Reduced motion shows a still landscape and name.
-- The left valley includes a calm blue lake with an inverted rendering of the same black hole. The right side retains the original telescope placement and grassy slope. The home scene occupies the space below the shared navigation, including during its sticky scroll reveal.
+- `src/lib/observatory.ts` draws the black hole, stars, and grass with characters. Layered mountain silhouettes carry sparse character marks along their ridges. Native scrolling controls the pullback, and slow orbital flow and occasional gusts animate the scene.
+- The left valley holds a blue lake with an inverted reflection of the black hole. The right hill supports a shaded brass telescope with a finder scope and articulated tripod. Reduced motion shows a still landscape and name.
 - `public/fonts/OpenAISans-Regular.woff2`: OpenAI Sans Regular, retrieved from OpenAI's official font CDN at https://cdn.openai.com/common/fonts/openai-sans/v2/OpenAISans-Regular.woff2. Typeface reference: https://openai.com/brand/.
 - `public/og.png`: a 1200 × 630 render of the actual opening character art with the site's name in OpenAI Sans.
 - `public/favicon.svg`: a small, original vector black-hole mark.
@@ -15,9 +15,9 @@ Build with `pnpm --filter @workspace/personal-site build`, type-check with `pnpm
 Valley lake and koi
 -------------------
 
-- Scrolling past the wide valley view brings the lake into the center of the screen and reveals the koi. `src/lib/pond.ts` draws the fish, lily pads, currents, ripples, and reflected starlight as characters.
+- Scrolling past the wide valley view glides toward the lake and fades into a wide view of the koi. `src/lib/pond.ts` draws lily pads, currents, ripples, and reflected starlight as characters.
 - `src/lib/koi.ts` maps a shore route, a counterclockwise center route, and a shaded route on the left. Phones use two smaller routes above the About copy. Each koi drifts off its route, banks on turns, and rises and sinks on its own timing.
-- `src/lib/koi-art.ts` projects the scales, markings, eyes, and fin rays from rounded bodies. Eight heading poses blend as each fish bends and passes the swimming stroke down to the tail. Light catches the back and falls off toward the flanks. A still frame respects reduced-motion preferences, and animation pauses while the tab is hidden.
+- `src/lib/koi-art.ts` shades each silhouette with muted colors, broad markings, and a short broken highlight. The fish retain their smooth turns, tail strokes, and changes in depth. Reduced motion shows a still frame.
 - `public/og-pond.png` is an archived 1200 × 630 render of the pond.
 - The About section sits beside the koi at `/#about`. The build generates a redirect for existing `/about/` links.
 - Pond motion and ripple checks: `node --test artifacts/personal-site/src/lib/pond.test.ts`.

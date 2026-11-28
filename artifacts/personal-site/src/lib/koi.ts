@@ -80,7 +80,7 @@ function createSwimPath(waypoints: readonly Waypoint[], width: number, height: n
 export function createKoiSchool(width: number, height: number) {
   const compact = width < 700;
   const routes = compact ? narrowRoutes : wideRoutes;
-  const bodyLength = compact ? Math.min(width * 0.43, height * 0.24) : Math.min(width * 0.23, height * 0.36);
+  const bodyLength = compact ? Math.min(width * 0.32, height * 0.18) : Math.min(width * 0.16, height * 0.25);
   return routes.map((points, i) => ({
     ...swimmers[i],
     length: bodyLength * swimmers[i].scale,

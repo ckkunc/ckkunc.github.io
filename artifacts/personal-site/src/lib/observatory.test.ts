@@ -31,6 +31,7 @@ test("the camera holds the wide view, then centers on the lake as the pond appea
   assert.equal(wide.pullback, 1);
   assert.equal(wide.zoom, 1);
   assert.equal(wide.pondOpacity, 0);
+  assert.equal(wide.koiOpacity, 0);
   assert.equal(Math.hypot(wide.panX, wide.panY), 0);
   assert.deepEqual(observatoryJourney(0.6), wide);
   let previous = observatoryJourney(0.6);
@@ -41,6 +42,10 @@ test("the camera holds the wide view, then centers on the lake as the pond appea
     previous = next;
   }
   assert.equal(previous.pondOpacity, 1);
+  assert.equal(previous.koiOpacity, 1);
+  assert.equal(previous.zoom, 6);
+  assert.ok(observatoryJourney(0.86).pondOpacity > 0);
+  assert.equal(observatoryJourney(0.86).koiOpacity, 0);
   assert.equal(lakeCenter.x + previous.panX, 0.5);
   assert.equal(lakeCenter.y + previous.panY, 0.5);
   assert.deepEqual(observatoryJourney(1.1), previous);
@@ -59,13 +64,12 @@ test("grass has calm intervals and a gust travels across the hill", () => {
   for (const x of [0, 0.5, 1]) assert.equal(grassWind(25, x), 0);
   for (let t = 0; t < 56; t += 0.25) assert.ok(grassWind(t, 0.5) >= 0 && grassWind(t, 0.5) <= 1);
 });
-test("the lake stays in the left valley and leaves the telescope side untouched", () => {
+test("the foreground frames the lake on the left and rises to meet the telescope", () => {
   assert.ok(valleyLakeDepth(0.28, 0.797) > 0.9);
   assert.ok(valleyLakeDepth(0.47, 0.797) > 0);
   assert.ok(valleyLakeDepth(0.77, 0.797) < 0);
   assert.ok(valleyLakeDepth(0.28, 0.5) < 0);
-  for (const x of [0.73, 0.77, 0.85, 1]) {
-    const original = 0.94 - 0.15 * Math.exp(-Math.pow((x - 0.75) / 0.34, 2)) + 0.02 * Math.sin(x * 8);
-    assert.equal(observatoryHill(x), original);
-  }
+  assert.ok(observatoryHill(lakeCenter.x) > lakeCenter.y + 0.067);
+  assert.ok(observatoryHill(0.77) < 0.74);
+  assert.ok(observatoryHill(0.77) < observatoryHill(1));
 });
