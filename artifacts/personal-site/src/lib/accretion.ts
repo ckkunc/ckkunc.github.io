@@ -3,16 +3,10 @@
 const mass = 1 / Math.sqrt(27);
 const inner = 6 * mass;
 const outer = 2.75;
-const elevation = 0.171;
+const elevation = 0.159;
 const cosElevation = Math.cos(elevation), sinElevation = Math.sin(elevation);
-export const diskRoll = 0.085;
+export const diskRoll = -0.27;
 const cos = Math.cos(diskRoll), sin = Math.sin(diskRoll);
-
-// Leave room for the faint arcs and for the glow around the stars.
-export function clearOfDisk(x: number, y: number) {
-  const bx = x * cos + y * sin, by = y * cos - x * sin;
-  return Math.hypot(bx / 2.32, by / 2.06) > 1 && (Math.abs(bx) > outer + 0.12 || Math.abs(by) > 0.62);
-}
 
 type Ray = { radius: number; angle: number; secondary: boolean };
 
@@ -49,7 +43,7 @@ const lanes = Array.from({ length: Math.ceil((outer - inner) / laneWidth) + 1 },
   return { speed: 0.54 * (inner / radius) ** 1.5, phase: i * 2.39 };
 });
 
-type Emission = { angle: number; lane: number; mix: number; light: number };
+type Emission = { angle: number; radius: number; lane: number; mix: number; light: number };
 export type DiskCell = { x: number; y: number; rim: number; rimAngle: number; gas: Emission[] };
 
 export function projectDisk(
@@ -57,16 +51,16 @@ export function projectDisk(
 ) {
   const cells: DiskCell[] = [];
   // Resolve the narrow photon ring even on a coarse phone character grid.
-  const ringWidth = Math.max(0.052, 0.64 * rowHeight / scale);
+  const ringWidth = Math.max(0.055, 0.72 * rowHeight / scale);
   for (const { x, y, seed } of points) {
     const dx = (x - cx) / scale, dy = (y - cy) / scale;
     const bx = dx * cos + dy * sin, by = dy * cos - dx * sin;
     if (Math.abs(bx) > outer + 0.3 || Math.abs(by) > 2.05) continue;
     const distance = Math.hypot(bx, by);
-    const grain = 0.88 + seed * 0.24;
+    const grain = 0.87 + seed * 0.26;
     const offsetFromRing = (distance - 1) / ringWidth;
     const rim = Math.abs(offsetFromRing) < 2.2
-      ? Math.exp(-offsetFromRing * offsetFromRing) * (0.94 - 0.22 * bx) * grain : 0;
+      ? Math.exp(-offsetFromRing * offsetFromRing) * (1.08 - 0.20 * bx) * grain : 0;
     const gas: Emission[] = [];
     // Vertical sub-samples keep the front ribbon continuous between text rows.
     for (let j = -1; j <= 1; j++) {
@@ -81,9 +75,9 @@ export function projectDisk(
         (1 + impact * cosElevation * Math.sqrt(mass / radius ** 3));
       const taper = Math.min(1, (radius - inner) / 0.075, (outer - radius) / 0.6);
       // Lift the foreshortened foreground so the moving streaks remain legible.
-      const exposure = secondary ? 0.93 : 1 + 0.54 * Math.max(0, Math.sin(angle));
-      const light = grain * taper * (inner / radius) ** 1.5 * (0.55 + 0.62 * shift ** 3) * exposure / 3;
-      gas.push({ angle, lane: Math.floor(lane), mix: lane % 1, light });
+      const exposure = secondary ? 1.02 : 1 + 0.64 * Math.max(0, Math.sin(angle));
+      const light = grain * taper * (inner / radius) ** 1.5 * (0.69 + 0.51 * shift ** 3) * exposure / 3;
+      gas.push({ angle, radius, lane: Math.floor(lane), mix: lane % 1, light });
     }
     if (rim || gas.length) {
       const rimAngle = rim ? Math.atan2(by, bx) + 0.055 * offsetFromRing : 0;
@@ -100,7 +94,7 @@ function stream(angle: number, lane: number, time: number) {
   const a = angle + time * speed;
   const knots = 0.42 * Math.cos(4 * a + phase) + 0.29 * Math.cos(9 * a - 2 * phase)
     + 0.19 * Math.sin(17 * a + phase) + 0.10 * Math.sin(29 * a - phase);
-  return 0.90 + 1.32 * knots + 0.78 * knots * knots;
+  return 0.98 + 1.24 * knots + 0.70 * knots * knots;
 }
 
 // Keep the shadow fixed. Sweep bright arcs along its edge in the direction
@@ -109,13 +103,17 @@ function rimLight(angle: number, time: number) {
   const a = angle + time * 0.62;
   const knots = 0.40 * Math.cos(3 * a) + 0.28 * Math.cos(5 * a + 1.6)
     + 0.20 * Math.sin(9 * a - 0.55 * time) + 0.12 * Math.cos(15 * a + 1.1 * time);
-  return 0.89 + 1.12 * knots + 0.67 * knots * knots;
+  return 0.97 + 1.10 * knots + 0.66 * knots * knots;
 }
 
 export function diskLight(cell: DiskCell, time: number) {
   let light = cell.rim ? cell.rim * rimLight(cell.rimAngle, time) : 0;
-  for (const { angle, lane, mix, light: intensity } of cell.gas) {
-    light += intensity * ((1 - mix) * stream(angle, lane, time) + mix * stream(angle, lane + 1, time));
+  for (const { angle, radius, lane, mix, light: intensity } of cell.gas) {
+    // Thin spiral filaments drift through the orbiting gas. Evaluate them at
+    // each ray crossing so they continue through the warped back of the disk.
+    const strands = 1 + 0.26 * Math.cos(26 * radius + 2 * angle + 0.56 * time)
+      + 0.14 * Math.cos(44 * radius - 3 * angle - 1.12 * time);
+    light += intensity * strands * ((1 - mix) * stream(angle, lane, time) + mix * stream(angle, lane + 1, time));
   }
   return light;
 }

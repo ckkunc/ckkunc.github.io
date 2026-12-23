@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { displayLight } from "./black-hole.ts";
 import { diskIntersection, diskLight, diskRoll, projectDisk } from "./accretion.ts";
 
 test("rays see a dark center, the front and rear disk, and a lensed underside", () => {
@@ -51,14 +52,14 @@ test("the inner disk flows faster and the far side moves the opposite way", () =
   assert.ok(apparentShift(-1.5) < 0);
 });
 
-test("bright arcs travel around the rim even after the ASCII brightness cap", () => {
+test("bright arcs travel around the rim after compressing bright highlights", () => {
   const points = Array.from({ length: 128 }, (_, i) => {
     const angle = 2 * Math.PI * i / 128;
     return point(Math.cos(angle), Math.sin(angle));
   });
   const cells = projectDisk(points, 0, 0, 1, 0.04);
   assert.equal(cells.length, points.length);
-  const frame = (t: number) => cells.map(c => Math.min(1.3, diskLight(c, t)));
+  const frame = (t: number) => cells.map(c => displayLight(diskLight(c, t)));
   let stillError = 0, movingError = 0;
   let previous = frame(0);
   for (let i = 1; i <= 40; i++) {
