@@ -496,16 +496,31 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
     const field = openingOnly ? sky : stars;
     const originalFont = ctx.font;
     ctx.shadowColor = "#ff782b";
-    if (openingOnly) ctx.font = "13px Menlo, Consolas, monospace";
     for (let i = 0; i < field.length; i++) {
       const star = field[i];
       const x = star.x * width, y = star.y * height;
       if (openingOnly) {
         // Each star fades smoothly on its own 6–13 second cycle.
         const pulse = 0.5 + 0.5 * Math.sin(time * (0.5 + 0.52 * star.shape) + star.x * 71 + star.y * 93);
-        const glyph = star.shape > 0.91 ? "+" : star.shape > 0.78 ? "*" : ".";
-        const light = 0.22 + (0.4 + 0.47 * star.brightness) * (0.24 + 0.76 * pulse);
-        drawGlyph(x, y, light, glyph);
+        const light = 0.28 + (0.40 + 0.44 * star.brightness) * pulse ** 1.35;
+        ctx.font = star.brightness < 0.56 ? "8px Menlo, Consolas, monospace" : "10px Menlo, Consolas, monospace";
+        // Rest as a point, then follow the disk's i, r, s, x, X sequence.
+        // Center the period on its baseline so the star stays in place.
+        if (light < 0.42) {
+          ctx.textBaseline = "alphabetic";
+          drawGlyph(x, y, light, ".");
+          ctx.textBaseline = "middle";
+        } else {
+          drawGlyph(x, y, light, light < 0.5 ? ":" : undefined);
+        }
+        // Only the brightest peaks resolve into four tiny ASCII rays.
+        if (light > 0.78) {
+          const flare = ease(0.78, 1.12, light);
+          drawGlyph(x - 5, y - 2.5, 0.82 * flare, ".");
+          drawGlyph(x + 5, y - 2.5, 0.82 * flare, ".");
+          drawGlyph(x, y - 7, 0.68 * flare, ":");
+          drawGlyph(x, y + 7, 0.68 * flare, ":");
+        }
       } else {
         if (width < 600 && star.brightness > 0.66) continue;
         if (Math.hypot((x - cx) / radius, (y - cy) / (radius * 0.95)) < 0.89) continue;

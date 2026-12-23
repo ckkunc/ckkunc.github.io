@@ -74,27 +74,33 @@ test("stars use only ASCII and the disk's orange character shading", () => {
   const { renderer, glyphs } = openingRenderer();
   renderer.resize(1280, 720, 2, { left: 435, top: 0, introBottom: 350 });
   renderer.draw(0, 0);
-  const stars = glyphs.filter(([glyph, x]) => x < 435 || glyph === "+" || glyph === "*");
-  const disk = glyphs.filter(([glyph]) => "irsxXS$@".includes(glyph));
+  // The sky and disk share characters. Sample the left margin and inner disk separately.
+  const stars = glyphs.filter(([, x]) => x < 435);
+  const disk = glyphs.filter(([, x, y]) => Math.hypot(x - 857.5, y - 360) < 200);
   const colors = new Set(disk.filter(g => g[5] > 0).map(g => g[3]));
   assert.ok(stars.length > 20);
   assert.ok(glyphs.every(([glyph]) => /^[\x20-\x7e]$/.test(glyph)));
-  assert.ok(stars.every(g => ".+*".includes(g[0]) && g[6] === disk[0][6]));
+  assert.ok(stars.every(g => g[6] === disk[0][6]));
   assert.ok(stars.some(g => g[5] === 3 && colors.has(g[3])));
 });
-test("stars glow and fade at different times without drifting", () => {
+test("stars cycle through letters in place and brighten independently", () => {
   const { renderer, glyphs } = openingRenderer();
   renderer.resize(1280, 720, 1, { left: 435, top: 0, introBottom: 350 });
-  const starsAt = (time: number) => {
+  const frames = Array.from({ length: 14 }, (_, time) => {
     renderer.draw(0, time);
-    return glyphs.splice(0).filter(([glyph]) => glyph === "+" || glyph === "*");
-  };
-  const start = starsAt(0), next = starsAt(2);
-  assert.ok(start.length > 4);
-  assert.deepEqual(start.map(g => g.slice(0, 3)), next.map(g => g.slice(0, 3)));
-  assert.ok(start.some(g => g[5] === 0) && start.some(g => g[5] === 3));
-  assert.ok(next.some((g, i) => g[4] - start[i][4] > 0.12 && g[5] > start[i][5]));
-  assert.ok(next.some((g, i) => g[4] - start[i][4] < -0.12 && g[5] < start[i][5]));
+    const sky = glyphs.splice(0).filter(([, x]) => x < 435);
+    return new Map(sky.map(([glyph, x, y, , alpha, blur]) => [`${x},${y}`, { glyph, alpha, blur }]));
+  });
+  const fixed = [...frames[0].keys()].filter(key => frames.every(frame => frame.has(key)));
+  const tracks = fixed.map(key => frames.map(frame => frame.get(key)!));
+  assert.ok(tracks.length > 20);
+  const cycling = tracks.filter(track => {
+    const letters = track.map(g => g.glyph).filter(c => /[a-z]/i.test(c));
+    return new Set(letters).size >= 3;
+  });
+  assert.ok(cycling.length >= 3);
+  assert.ok(tracks.some(t => t[2].alpha - t[0].alpha > 0.12 && t[2].blur > t[0].blur));
+  assert.ok(tracks.some(t => t[2].alpha - t[0].alpha < -0.12 && t[2].blur < t[0].blur));
 });
 test("stars frame the intro and the black hole on desktop and mobile", () => {
   const { renderer, glyphs } = openingRenderer();
@@ -102,15 +108,14 @@ test("stars frame the intro and the black hole on desktop and mobile", () => {
     glyphs.length = 0;
     renderer.resize(width, height, 2, { left, top, introBottom });
     renderer.draw(0, 0);
-    const stars = glyphs.filter(([symbol]) => symbol === "+" || symbol === "*");
-    assert.ok(stars.some(([, , y, , alpha]) => y > height * 0.75 && alpha > 0.2));
     const cx = (width + left) / 2, cy = (height + top) / 2;
-    const radius = Math.min((width - left) * 0.216, (height - top) * 0.285);
-    for (const [, x, y] of stars) {
-      assert.ok(Math.hypot(x - cx, y - cy) > radius);
+    const radius = Math.min((width - left) * 0.175, (height - top) * 0.223);
+    // Only stars reach past the faintest part of the lower arc.
+    assert.ok(glyphs.some(([, , y, , alpha]) => y > cy + radius * 2.1 && alpha > 0.2));
+    for (const [, x, y] of glyphs) {
       assert.ok(y < 28 || x < width * 0.06 || x >= (left || width) || y > introBottom);
     }
-    const ring = glyphs.filter(([symbol]) => "irsxXS$@".includes(symbol));
+    const ring = glyphs.filter(([, x, y]) => Math.hypot(x - cx, y - cy) < radius * 1.2);
     assert.ok(ring.length > 0 && ring.every(([, x, y]) => x >= left && y >= top));
   }
 });

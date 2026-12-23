@@ -4,7 +4,8 @@ Portfolio asset provenance
 Black hole and archived observatory
 ----------------------------------
 
-- The homepage uses `src/lib/accretion.ts` and `src/lib/observatory.ts` for its ASCII black hole and stars. A fixed camera traces light paths in Schwarzschild geometry on resize. The gas orbits at different rates at different radii. The gas texture, ring width, and moving highlights along the rim are stylized for the character grid. Stars use the same orange palette and glow as the disk. Reduced motion freezes the gas, highlights, and star glow.
+- The homepage uses `src/lib/accretion.ts` and `src/lib/observatory.ts` for its ASCII black hole and stars. A fixed camera traces light paths in Schwarzschild geometry on resize. The gas orbits at different rates at different radii. The gas texture, ring width, and moving highlights along the rim are stylized for the character grid.
+- Stars cycle from punctuation through the disk’s letters as they brighten and fade. The brightest stars briefly gain four rays made of periods and colons. Stars share the disk’s orange palette and text shadow. Reduced motion freezes the whole scene.
 - Visual reference for light bending and Doppler beaming is [NASA Goddard’s accretion disk visualization](https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/). All frames are generated in the browser.
 - `src/components/ObservatoryScene.tsx` retains the scroll-driven landscape, telescope, and pond for future use. The left valley holds a blue lake with an inverted reflection of the black hole.
 - `public/fonts/OpenAISans-Regular.woff2`: OpenAI Sans Regular, retrieved from OpenAI's official font CDN at https://cdn.openai.com/common/fonts/openai-sans/v2/OpenAISans-Regular.woff2. Typeface reference: https://openai.com/brand/.
