@@ -10,7 +10,8 @@ const cos = Math.cos(diskRoll), sin = Math.sin(diskRoll);
 
 // Leave room for the faint arcs and for the glow around the stars.
 export function clearOfDisk(x: number, y: number) {
-  return Math.hypot(x, y) > 1.82 && (Math.abs(x) > outer + 0.12 || Math.abs(y * cos - x * sin) > 0.54);
+  const bx = x * cos + y * sin, by = y * cos - x * sin;
+  return Math.hypot(bx / 2.32, by / 2.06) > 1 && (Math.abs(bx) > outer + 0.12 || Math.abs(by) > 0.62);
 }
 
 type Ray = { radius: number; angle: number; secondary: boolean };
@@ -49,14 +50,14 @@ const lanes = Array.from({ length: Math.ceil((outer - inner) / laneWidth) + 1 },
 });
 
 type Emission = { angle: number; lane: number; mix: number; light: number };
-export type DiskCell = { x: number; y: number; rim: number; gas: Emission[] };
+export type DiskCell = { x: number; y: number; rim: number; rimAngle: number; gas: Emission[] };
 
 export function projectDisk(
   points: { x: number; y: number; seed: number }[], cx: number, cy: number, scale: number, rowHeight: number,
 ) {
   const cells: DiskCell[] = [];
   // Resolve the narrow photon ring even on a coarse phone character grid.
-  const ringWidth = Math.max(0.040, 0.59 * rowHeight / scale);
+  const ringWidth = Math.max(0.052, 0.64 * rowHeight / scale);
   for (const { x, y, seed } of points) {
     const dx = (x - cx) / scale, dy = (y - cy) / scale;
     const bx = dx * cos + dy * sin, by = dy * cos - dx * sin;
@@ -64,7 +65,8 @@ export function projectDisk(
     const distance = Math.hypot(bx, by);
     const grain = 0.88 + seed * 0.24;
     const offsetFromRing = (distance - 1) / ringWidth;
-    const rim = Math.exp(-offsetFromRing * offsetFromRing) * (0.90 - 0.27 * bx) * grain;
+    const rim = Math.abs(offsetFromRing) < 2.2
+      ? Math.exp(-offsetFromRing * offsetFromRing) * (0.94 - 0.22 * bx) * grain : 0;
     const gas: Emission[] = [];
     // Vertical sub-samples keep the front ribbon continuous between text rows.
     for (let j = -1; j <= 1; j++) {
@@ -83,7 +85,10 @@ export function projectDisk(
       const light = grain * taper * (inner / radius) ** 1.5 * (0.55 + 0.62 * shift ** 3) * exposure / 3;
       gas.push({ angle, lane: Math.floor(lane), mix: lane % 1, light });
     }
-    if (rim > 0.02 || gas.length) cells.push({ x, y, rim, gas });
+    if (rim || gas.length) {
+      const rimAngle = rim ? Math.atan2(by, bx) + 0.055 * offsetFromRing : 0;
+      cells.push({ x, y, rim, rimAngle, gas });
+    }
   }
   return cells;
 }
@@ -98,8 +103,17 @@ function stream(angle: number, lane: number, time: number) {
   return 0.90 + 1.32 * knots + 0.78 * knots * knots;
 }
 
+// Keep the shadow fixed. Sweep bright arcs along its edge in the direction
+// of the inner flow, letting the finer streaks slowly overtake the broad ones.
+function rimLight(angle: number, time: number) {
+  const a = angle + time * 0.62;
+  const knots = 0.40 * Math.cos(3 * a) + 0.28 * Math.cos(5 * a + 1.6)
+    + 0.20 * Math.sin(9 * a - 0.55 * time) + 0.12 * Math.cos(15 * a + 1.1 * time);
+  return 0.89 + 1.12 * knots + 0.67 * knots * knots;
+}
+
 export function diskLight(cell: DiskCell, time: number) {
-  let light = cell.rim;
+  let light = cell.rim ? cell.rim * rimLight(cell.rimAngle, time) : 0;
   for (const { angle, lane, mix, light: intensity } of cell.gas) {
     light += intensity * ((1 - mix) * stream(angle, lane, time) + mix * stream(angle, lane + 1, time));
   }

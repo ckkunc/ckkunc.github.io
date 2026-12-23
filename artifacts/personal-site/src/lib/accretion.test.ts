@@ -50,3 +50,26 @@ test("the inner disk flows faster and the far side moves the opposite way", () =
   assert.ok(inner > outer && outer > 0);
   assert.ok(apparentShift(-1.5) < 0);
 });
+
+test("bright arcs travel around the rim even after the ASCII brightness cap", () => {
+  const points = Array.from({ length: 128 }, (_, i) => {
+    const angle = 2 * Math.PI * i / 128;
+    return point(Math.cos(angle), Math.sin(angle));
+  });
+  const cells = projectDisk(points, 0, 0, 1, 0.04);
+  assert.equal(cells.length, points.length);
+  const frame = (t: number) => cells.map(c => Math.min(1.3, diskLight(c, t)));
+  let stillError = 0, movingError = 0;
+  let previous = frame(0);
+  for (let i = 1; i <= 40; i++) {
+    const next = frame(i / 4);
+    // In a quarter second the highlights move about three samples counterclockwise.
+    for (let j = 0; j < cells.length; j++) {
+      stillError += Math.abs(next[j] - previous[j]);
+      movingError += Math.abs(next[j] - previous[(j + 3) % cells.length]);
+    }
+    previous = next;
+  }
+  assert.ok(stillError / (40 * cells.length) > 0.10);
+  assert.ok(movingError < stillError * 0.5);
+});

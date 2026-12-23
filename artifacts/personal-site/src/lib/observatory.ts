@@ -301,6 +301,20 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
     const power = (i / 127) * 1.3;
     return `hsl(${11 + power * 27} 95% ${Math.min(92, 25 + power * 51)}%)`;
   });
+  const glow = "#ff782b";
+  if (openingOnly) {
+    // The opening doesn't need the landscape. Reuse its canvas for one
+    // soft orange halo, drawn at different sizes behind the ASCII stars.
+    backdrop.width = backdrop.height = 64;
+    const halo = ink.createRadialGradient(32, 32, 0, 32, 32, 32);
+    halo.addColorStop(0, glow);
+    halo.addColorStop(0.11, glow + "8a");
+    halo.addColorStop(0.24, glow + "42");
+    halo.addColorStop(0.48, glow + "16");
+    halo.addColorStop(1, glow + "00");
+    ink.fillStyle = halo;
+    ink.fillRect(0, 0, 64, 64);
+  }
 
   // The star field covers the page, while the black hole stays in its own grid cell.
   let left = 0, top = 0;
@@ -340,15 +354,19 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       disk = projectDisk(samples, (width + left) / 2, (height + top) / 2, shadowRadius, cellHeight);
       samples = [];
       const count = Math.ceil(width * height / 3550);
-      sky = stars.slice(0, count).filter(star => {
+      sky = [];
+      for (const star of stars.slice(0, count)) {
         const x = star.x * width, y = star.y * height;
-        if (x < 9 || x > width - 9 || y < 9 || y > height - 9) return false;
+        if (x < 9 || x > width - 9 || y < 9 || y > height - 9) continue;
         const overIntro = x < (left || width) && x > Math.min(52, width * 0.035) && y > 20;
-        if (overIntro && y < layout.introBottom + 12) return false;
+        if (overIntro && y < layout.introBottom + 12) continue;
         const dx = (x - (width + left) / 2) / shadowRadius;
         const dy = (y - (height + top) / 2) / shadowRadius;
-        return clearOfDisk(dx, dy);
-      });
+        if (!clearOfDisk(dx, dy)) continue;
+        // Keep neighboring halos from merging into one large glint.
+        if (sky.some(s => Math.hypot(x - s.x * width, y - s.y * height) < 16)) continue;
+        sky.push(star);
+      }
       return;
     }
     const tuftCount = Math.ceil(width / 7);
@@ -482,7 +500,7 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
     const originalFont = ctx.font;
     if (openingOnly) {
       ctx.font = "14px Menlo, Consolas, monospace";
-      ctx.shadowColor = "#ffab55";
+      ctx.shadowColor = glow;
     }
     for (let i = 0; i < field.length; i++) {
       const star = field[i];
@@ -490,17 +508,16 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       if (openingOnly) {
         // Each star fades smoothly on its own 6–13 second cycle.
         const pulse = 0.5 + 0.5 * Math.sin(time * (0.5 + 0.52 * star.shape) + i * 2.4);
-        ctx.globalAlpha = (0.20 + star.brightness * 0.76) * (0.35 + 0.65 * pulse);
-        ctx.shadowBlur = star.shape > 0.78 ? 4 + pulse * 4 : 2.5;
-        ctx.fillStyle = star.shape > 0.78 ? "#ffebbd" : "#f8eacf";
-        ctx.fillText(star.shape > 0.91 ? "+" : star.shape > 0.78 ? "*" : ".", x, y);
-        if (star.shape > 0.91 && star.brightness > 0.83 && y > 40 && y < height - 30 && x > 20 && x < width - 20) {
-          ctx.globalAlpha *= 0.72;
-          ctx.fillText("-", x - 7, y);
-          ctx.fillText("-", x + 7, y);
-          ctx.fillText("|", x, y - 10);
-          ctx.fillText("|", x, y + 10);
-        }
+        const glyph = star.shape > 0.91 ? "+" : star.shape > 0.78 ? "*" : ".";
+        const light = (0.38 + 0.62 * star.brightness) * (0.32 + 0.68 * pulse);
+        const size = (glyph === "." ? 6 : 10) * (0.8 + light);
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = light * (glyph === "." ? 0.72 : 1);
+        ctx.drawImage(backdrop, x - size, y - size, size * 2, size * 2);
+        ctx.globalAlpha = Math.min(1, light + 0.14);
+        ctx.shadowBlur = 2 + 2 * pulse;
+        ctx.fillStyle = colors[Math.round(57 + light * 44)];
+        ctx.fillText(glyph, x, glyph === "." ? y - 4 : y);
       } else {
         if (width < 600 && star.brightness > 0.66) continue;
         if (Math.hypot((x - cx) / radius, (y - cy) / (radius * 0.95)) < 0.89) continue;
@@ -543,7 +560,7 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       ctx.shadowBlur = power > 0.68 ? 3 : 0;
       ctx.fillText(ramp[Math.min(ramp.length - 1, Math.floor(power * 8))], x, y);
     };
-    ctx.shadowColor = "#ff782b";
+    ctx.shadowColor = glow;
     if (openingOnly) {
       for (const cell of disk) drawGlyph(cell.x, cell.y, diskLight(cell, time));
     } else {

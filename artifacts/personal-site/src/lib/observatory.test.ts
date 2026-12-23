@@ -42,12 +42,17 @@ test("reduced motion shows the landscape and name without a scroll animation", (
   assert.deepEqual(observatoryFrame(1, true), still);
 });
 function openingRenderer() {
-  const glyphs: [string, number, number, string, number, number][] = [];
+  const glyphs: [string, number, number, string, number, number, string][] = [];
+  const halos: number[] = [];
   const ctx = {
-    fillStyle: "", globalAlpha: 1, shadowBlur: 0,
+    fillStyle: "", globalAlpha: 1, shadowBlur: 0, shadowColor: "",
     setTransform() {},
     fillRect() {},
-    fillText(glyph: string, x: number, y: number) { glyphs.push([glyph, x, y, this.fillStyle, this.globalAlpha, this.shadowBlur]); },
+    createRadialGradient() { return { addColorStop() {} }; },
+    drawImage(_image: unknown, _x: number, _y: number, width: number) { halos.push(width); },
+    fillText(glyph: string, x: number, y: number) {
+      glyphs.push([glyph, x, y, this.fillStyle, this.globalAlpha, this.shadowBlur, this.shadowColor]);
+    },
   };
   const canvas = {
     getContext: () => ctx,
@@ -55,16 +60,29 @@ function openingRenderer() {
   } as unknown as HTMLCanvasElement;
   const renderer = createObservatoryRenderer(canvas, { openingOnly: true });
   assert.ok(renderer);
-  return { renderer, glyphs };
+  return { renderer, glyphs, halos };
 }
 test("the standalone black hole and stars freeze on the opening frame with reduced motion", () => {
-  const { renderer, glyphs } = openingRenderer();
+  const { renderer, glyphs, halos } = openingRenderer();
   renderer.resize(390, 844, 1);
   renderer.draw(0, 0);
   const opening = glyphs.splice(0);
+  const glow = halos.splice(0);
   assert.ok(opening.length > 200);
   renderer.draw(1, 40, true);
   assert.deepEqual(glyphs, opening);
+  assert.deepEqual(halos, glow);
+});
+test("the stars have soft halos and use the bright orange disk palette", () => {
+  const { renderer, glyphs, halos } = openingRenderer();
+  renderer.resize(1280, 720, 2, { left: 435, top: 0, introBottom: 350 });
+  renderer.draw(0, 0);
+  const stars = glyphs.slice(0, halos.length);
+  const brightDisk = glyphs.slice(halos.length).filter(g => g[5] > 0);
+  const diskColors = new Set(brightDisk.map(g => g[3]));
+  assert.ok(halos.length > 20 && halos.some(size => size > 25));
+  assert.ok(stars.every(g => ".+*".includes(g[0]) && g[6] === brightDisk[0][6]));
+  assert.ok(stars.some(g => diskColors.has(g[3])));
 });
 test("stars glow and fade at different times without drifting", () => {
   const { renderer, glyphs } = openingRenderer();
