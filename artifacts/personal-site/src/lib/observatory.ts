@@ -1,3 +1,5 @@
+import { clearOfDisk, diskLight, projectDisk, type DiskCell } from "./accretion.ts";
+
 export const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (start: number, end: number, value: number) => {
@@ -303,6 +305,8 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
   // The star field covers the page, while the black hole stays in its own grid cell.
   let left = 0, top = 0;
   let sky: typeof stars = [];
+  let disk: DiskCell[] = [];
+  let shadowRadius = 0;
   function resize(
     nextWidth: number, nextHeight: number, pixelRatio: number,
     layout = { left: 0, top: 0, introBottom: 0 },
@@ -332,12 +336,18 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       }
     }
     if (openingOnly) {
+      shadowRadius = Math.min(stageWidth * 0.175, (height - top) * 0.223);
+      disk = projectDisk(samples, (width + left) / 2, (height + top) / 2, shadowRadius, cellHeight);
+      samples = [];
       const count = Math.ceil(width * height / 3550);
       sky = stars.slice(0, count).filter(star => {
         const x = star.x * width, y = star.y * height;
         if (x < 9 || x > width - 9 || y < 9 || y > height - 9) return false;
         const overIntro = x < (left || width) && x > Math.min(52, width * 0.035) && y > 20;
-        return !overIntro || y >= layout.introBottom + 12;
+        if (overIntro && y < layout.introBottom + 12) return false;
+        const dx = (x - (width + left) / 2) / shadowRadius;
+        const dy = (y - (height + top) / 2) / shadowRadius;
+        return clearOfDisk(dx, dy);
       });
       return;
     }
@@ -443,7 +453,7 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
     const depth = 0.94 + Math.cos(time * 0.065) * 0.06;
     const cx = openingOnly ? (width + left) / 2 : mix(width * 0.56, width * 0.47, frame.pullback);
     const cy = openingOnly ? (height + top) / 2 : mix(height * 0.43, height * 0.24, frame.pullback);
-    const radius = openingOnly ? Math.min((width - left) * 0.216, (height - top) * 0.285) :
+    const radius = openingOnly ? shadowRadius :
       mix(Math.min(width * 0.255, height * 0.285), Math.min(width * 0.047, height * 0.059), frame.pullback);
     const diskDistance = (bx: number, by: number) => by - 0.17 - bx * 0.09;
     const holeLight = (screenX: number, screenY: number, seed: number) => {
@@ -470,22 +480,22 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
     }
     const field = openingOnly ? sky : stars;
     const originalFont = ctx.font;
-    if (openingOnly) ctx.font = "14px Menlo, Consolas, monospace";
+    if (openingOnly) {
+      ctx.font = "14px Menlo, Consolas, monospace";
+      ctx.shadowColor = "#ffab55";
+    }
     for (let i = 0; i < field.length; i++) {
       const star = field[i];
       const x = star.x * width, y = star.y * height;
-      const twinkle = 0.87 + Math.sin(time * 0.33 + i * 1.7) * 0.13;
       if (openingOnly) {
-        // Keep the event horizon dark and fade distant stars behind the moving disk.
-        const dx = (x - cx) / radius, dy = (y - cy) / (radius * 0.96);
-        if (Math.hypot(dx, dy) < 1.32) continue;
-        const band = diskDistance(dx * turnCos + dy * turnSin, (dy * turnCos - dx * turnSin) / depth);
-        const visibility = Math.abs(dx) > 2.5 ? 1 : ease(0.10, 0.43, Math.abs(band));
-        ctx.globalAlpha = (0.14 + star.brightness * 0.61) * twinkle * visibility;
-        ctx.fillStyle = star.shape > 0.78 ? "#ffe2ac" : "#f8eacf";
+        // Each star fades smoothly on its own 6–13 second cycle.
+        const pulse = 0.5 + 0.5 * Math.sin(time * (0.5 + 0.52 * star.shape) + i * 2.4);
+        ctx.globalAlpha = (0.20 + star.brightness * 0.76) * (0.35 + 0.65 * pulse);
+        ctx.shadowBlur = star.shape > 0.78 ? 4 + pulse * 4 : 2.5;
+        ctx.fillStyle = star.shape > 0.78 ? "#ffebbd" : "#f8eacf";
         ctx.fillText(star.shape > 0.91 ? "+" : star.shape > 0.78 ? "*" : ".", x, y);
         if (star.shape > 0.91 && star.brightness > 0.83 && y > 40 && y < height - 30 && x > 20 && x < width - 20) {
-          ctx.globalAlpha *= 0.6;
+          ctx.globalAlpha *= 0.72;
           ctx.fillText("-", x - 7, y);
           ctx.fillText("-", x + 7, y);
           ctx.fillText("|", x, y - 10);
@@ -494,12 +504,14 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       } else {
         if (width < 600 && star.brightness > 0.66) continue;
         if (Math.hypot((x - cx) / radius, (y - cy) / (radius * 0.95)) < 0.89) continue;
+        const twinkle = 0.87 + Math.sin(time * 0.33 + i * 1.7) * 0.13;
         ctx.globalAlpha = (0.05 + frame.stars * 0.72) * (0.4 + star.brightness * 0.6) * twinkle;
         ctx.fillStyle = star.shape > 0.93 ? "#edd2b0" : "#a9b5b4";
         ctx.fillText(star.shape > 0.965 ? "+" : star.shape > 0.88 ? "*" : ".", x, y);
       }
     }
     ctx.font = originalFont;
+    ctx.shadowBlur = 0;
     if (frame.landscape > 0) {
       ctx.save();
       ctx.translate(0, (1 - frame.landscape) * height * 0.55);
@@ -523,15 +535,21 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       }
       ctx.restore();
     }
-    for (const { x, y, seed } of samples) {
-      const screenX = (x - cx) / radius, screenY = (y - cy) / (radius * 0.96);
-      const light = holeLight(screenX, screenY, seed);
-      if (light < 0.1) continue;
+    const drawGlyph = (x: number, y: number, light: number) => {
+      if (light < 0.1) return;
       const power = Math.min(light, 1.3);
       ctx.fillStyle = colors[Math.min(127, Math.floor((power / 1.3) * 127))];
       ctx.globalAlpha = Math.min(1, power + 0.17);
-      ctx.shadowColor = "#ff782b"; ctx.shadowBlur = power > 0.68 ? 3 : 0;
+      ctx.shadowBlur = power > 0.68 ? 3 : 0;
       ctx.fillText(ramp[Math.min(ramp.length - 1, Math.floor(power * 8))], x, y);
+    };
+    ctx.shadowColor = "#ff782b";
+    if (openingOnly) {
+      for (const cell of disk) drawGlyph(cell.x, cell.y, diskLight(cell, time));
+    } else {
+      for (const { x, y, seed } of samples) {
+        drawGlyph(x, y, holeLight((x - cx) / radius, (y - cy) / (radius * 0.96), seed));
+      }
     }
     ctx.globalAlpha = 1; ctx.shadowBlur = 0;
   }

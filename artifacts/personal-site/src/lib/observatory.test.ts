@@ -42,12 +42,12 @@ test("reduced motion shows the landscape and name without a scroll animation", (
   assert.deepEqual(observatoryFrame(1, true), still);
 });
 function openingRenderer() {
-  const glyphs: [string, number, number, string, number][] = [];
+  const glyphs: [string, number, number, string, number, number][] = [];
   const ctx = {
-    fillStyle: "", globalAlpha: 1,
+    fillStyle: "", globalAlpha: 1, shadowBlur: 0,
     setTransform() {},
     fillRect() {},
-    fillText(glyph: string, x: number, y: number) { glyphs.push([glyph, x, y, this.fillStyle, this.globalAlpha]); },
+    fillText(glyph: string, x: number, y: number) { glyphs.push([glyph, x, y, this.fillStyle, this.globalAlpha, this.shadowBlur]); },
   };
   const canvas = {
     getContext: () => ctx,
@@ -65,6 +65,20 @@ test("the standalone black hole and stars freeze on the opening frame with reduc
   assert.ok(opening.length > 200);
   renderer.draw(1, 40, true);
   assert.deepEqual(glyphs, opening);
+});
+test("stars glow and fade at different times without drifting", () => {
+  const { renderer, glyphs } = openingRenderer();
+  renderer.resize(1280, 720, 1, { left: 435, top: 0, introBottom: 350 });
+  const starsAt = (time: number) => {
+    renderer.draw(0, time);
+    return glyphs.splice(0).filter(([glyph]) => glyph === "+" || glyph === "*");
+  };
+  const start = starsAt(0), next = starsAt(2);
+  assert.ok(start.length > 4);
+  assert.deepEqual(start.map(g => g.slice(0, 3)), next.map(g => g.slice(0, 3)));
+  assert.ok(start.every(g => g[5] > 0));
+  assert.ok(next.some((g, i) => g[4] - start[i][4] > 0.12 && g[5] > start[i][5]));
+  assert.ok(next.some((g, i) => g[4] - start[i][4] < -0.12 && g[5] < start[i][5]));
 });
 test("stars frame the intro and the black hole on desktop and mobile", () => {
   const { renderer, glyphs } = openingRenderer();
