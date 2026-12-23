@@ -4,7 +4,7 @@ Portfolio asset provenance
 Black hole and archived observatory
 ----------------------------------
 
-- The homepage uses `src/lib/accretion.ts` and `src/lib/black-hole.ts` for the ASCII black hole. A fixed camera traces light paths in Schwarzschild geometry on resize. The gas orbits at different rates at different radii. The spiral filaments, ring width, and moving rim highlights are stylized for the character grid.
+- The homepage uses `src/lib/accretion.ts` and `src/lib/black-hole.ts` for the ASCII black hole. The camera looks toward the shadow from just above the disk. On resize, the renderer traces light paths from a finite distance in Schwarzschild geometry. The foreground covers the lower rim. The streams near the camera, the light from plunging gas, and the moving rim highlights are stylized for the character grid.
 - The renderer caches 128 shades of ASCII characters at the screen’s pixel density and reuses them as the disk turns. Reduced motion holds the opening frame.
 - Visual reference for light bending and Doppler beaming is [NASA Goddard’s accretion disk visualization](https://science.nasa.gov/svs/black-hole-accretion-disk-visualization/). All frames are generated in the browser.
 - `src/components/ObservatoryScene.tsx` retains the scroll-driven landscape, telescope, and pond for future use. The left valley holds a blue lake with an inverted reflection of the black hole.

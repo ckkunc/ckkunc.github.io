@@ -10,10 +10,13 @@ export function displayLight(light: number) {
 
 export function diskLayout(width: number, height: number, ratio: number) {
   // Align cells to device pixels, including on high-density phone screens.
-  const radius = Math.min(width * 0.17, height * 0.23);
-  const step = Math.round(Math.max(3.8, radius / 31.6) * ratio);
-  const row = Math.round(step * 1.55);
-  return { step, row, radius };
+  const wide = width > 760;
+  const radius = wide ? Math.min(width * 0.28, height * 0.442) : Math.min(width * 0.416, height * 0.332);
+  const cx = Math.round(width * ratio * (wide ? 0.705 : 0.51));
+  const cy = Math.round(height * ratio * (wide ? 0.531 : 0.474));
+  const step = Math.round(Math.max(3.8, width / (wide ? 252 : 150), height / 187) * ratio);
+  const row = Math.round(step * 1.5);
+  return { wide, step, row, radius, cx, cy };
 }
 
 // Rasterize each shade once per resize. Every frame is still made of ASCII
@@ -26,14 +29,18 @@ function prepareGlyphs(sheet: HTMLCanvasElement, ink: CanvasRenderingContext2D, 
   ink.textAlign = "center";
   ink.textBaseline = "middle";
   ink.shadowColor = "#ff782b";
-  for (let i = 0; i < levels; i++) {
+  return Array.from({ length: levels }, (_, i) => {
     const power = i * 1.3 / (levels - 1);
     ink.fillStyle = `hsl(${11 + power * 27} 95% ${25 + power * 51}%)`;
     ink.globalAlpha = Math.min(1, power + 0.17);
-    ink.shadowBlur = step * 0.63 * Math.min(1, Math.max(0, (power - 0.53) * 3.5));
-    ink.fillText(ramp[Math.floor(power * 8.8)], (i % 16 + 0.5) * tile, (Math.floor(i / 16) + 0.5) * tile);
-  }
-  return tile;
+    ink.shadowBlur = step * 0.69 * Math.min(1, Math.max(0, (power - 0.53) * 3.5));
+    const x = (i % 16 + 0.5) * tile, y = (Math.floor(i / 16) + 0.5) * tile;
+    ink.fillText(ramp[Math.floor(power * 8.8)], x, y);
+    // Leave padding around the hottest characters, but avoid copying empty
+    // margins for the thousands of dimmer glyphs across the foreground.
+    const half = Math.ceil(step + 1.5 * ink.shadowBlur);
+    return { x: x - half, y: y - half, half, size: 2 * half };
+  });
 }
 
 export function createBlackHoleRenderer(canvas: HTMLCanvasElement) {
@@ -41,27 +48,39 @@ export function createBlackHoleRenderer(canvas: HTMLCanvasElement) {
   const ink = sheet.getContext("2d");
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx || !ink) return null;
-  let tile = 0;
+  let glyphs: ReturnType<typeof prepareGlyphs> = [];
   let cells: DiskCell[] = [];
 
-  const resize = (width: number, height: number, pixelRatio: number) => {
+  const resize = (width: number, height: number, pixelRatio: number, introWidth = 0, introHeight = 0) => {
     const ratio = Math.min(2, Math.max(1, pixelRatio));
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
-    const { step, row, radius } = diskLayout(width, height, ratio);
-    tile = prepareGlyphs(sheet, ink, step);
-    const cx = Math.round(canvas.width / 2), cy = Math.round(canvas.height / 2);
+    const { wide, step, row, radius, cx, cy } = diskLayout(width, height, ratio);
+    glyphs = prepareGlyphs(sheet, ink, step);
+    if (radius <= 0) {
+      cells = [];
+      return;
+    }
     const points = [];
-    // Center the grid on the shadow so a resize never shifts it by half a row.
-    const columns = Math.floor(Math.min(cx, radius * ratio * 3.1) / step);
-    const rows = Math.floor(Math.min(cy, radius * ratio * 2.2) / row);
-    for (let j = -rows; j <= rows; j++) {
-      for (let i = -columns; i <= columns; i++) {
+    for (let j = -Math.floor(cy / row); cy + j * row < canvas.height; j++) {
+      for (let i = -Math.floor(cx / step); cx + i * step < canvas.width; i++) {
+        const x = cx + i * step, y = cy + j * row;
+        if (wide && x < introWidth * ratio && y < introHeight * ratio) continue;
         const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-        points.push({ x: cx + i * step, y: cy + j * row, seed: n - Math.floor(n) });
+        points.push({ x, y, seed: n - Math.floor(n) });
       }
     }
     cells = projectDisk(points, cx, cy, radius * ratio, row);
+    // The desktop disk extends under the bio. Fade gently up to its bounds.
+    for (const cell of cells) {
+      const x = cell.x / ratio, y = cell.y / ratio;
+      const border = Math.hypot(Math.max(0, x - introWidth), Math.max(0, y - introHeight));
+      const mask = wide
+        ? Math.min(1, border / (width * 0.20)) * Math.min(1, 0.27 + x / (width * 0.77))
+        : Math.min(1, y / (height * 0.18));
+      cell.rim *= mask;
+      for (const hit of cell.gas) hit.light *= mask;
+    }
   };
 
   const draw = (seconds: number, reducedMotion: boolean) => {
@@ -72,8 +91,8 @@ export function createBlackHoleRenderer(canvas: HTMLCanvasElement) {
       const light = diskLight(cell, time);
       if (light < 0.1) continue;
       const index = Math.round(displayLight(light) * (levels - 1) / 1.3);
-      ctx.drawImage(sheet, index % 16 * tile, Math.floor(index / 16) * tile, tile, tile,
-        cell.x - tile / 2, cell.y - tile / 2, tile, tile);
+      const { x, y, half, size } = glyphs[index];
+      ctx.drawImage(sheet, x, y, size, size, cell.x - half, cell.y - half, size, size);
     }
   };
   return { resize, draw };

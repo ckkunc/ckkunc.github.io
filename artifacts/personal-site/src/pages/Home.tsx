@@ -3,12 +3,14 @@ import { introduction, name } from "@/content";
 import { createBlackHoleRenderer } from "@/lib/black-hole";
 
 export default function Home() {
+  const introRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const intro = introRef.current;
+    if (!canvas || !intro) return;
     const renderer = createBlackHoleRenderer(canvas);
     if (!renderer) {
       setUnavailable(true);
@@ -41,7 +43,10 @@ export default function Home() {
       if (!request && !document.hidden) request = requestAnimationFrame(tick);
     };
     const resize = () => {
-      renderer.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1);
+      renderer.resize(
+        canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1,
+        intro.offsetWidth, intro.offsetHeight,
+      );
       refresh();
     };
     const visibility = () => {
@@ -55,6 +60,7 @@ export default function Home() {
 
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    observer.observe(intro);
     preference.addEventListener("change", refresh);
     document.addEventListener("visibilitychange", visibility);
     return () => {
@@ -67,19 +73,22 @@ export default function Home() {
 
   return (
     <main className="black-hole-page" id="top">
-      <header className="profile-intro">
+      <header ref={introRef} className="profile-intro">
         <h1>{name}</h1>
         <p className="profile-role">{introduction.role}</p>
         <p className="profile-bio">{introduction.bio}</p>
         <p className="profile-bio">{introduction.internships}</p>
       </header>
       <div className="black-hole-stage">
-        <canvas ref={canvasRef} className="black-hole-canvas" role="img" aria-label="An orange ASCII black hole with a luminous accretion disk" />
-        {unavailable && <pre className="black-hole-fallback" aria-hidden="true">{`       .:xXXx:.
-     .xX:    :Xx.
-  .:xXXXXxxxxXXXXx:.
-     'xX:    :Xx'
-       ':xXXx:'`}</pre>}
+        <canvas ref={canvasRef} className="black-hole-canvas" role="img" aria-label="An ASCII view from just above a glowing accretion disk, facing the black hole" />
+        {unavailable && <pre className="black-hole-fallback" aria-hidden="true">{`           .:irsxXXxsi:.
+        .sXXr:.      .:rXs.
+      .sXr.              :Xs
+     :Xs                  :X:
+   .iX:                    sX
+..::rsxXXXXXXXXXXXXXXxxxxssri:..
+::irssxxssi::....:rrsxxXXssri::
+..    .:irsxxxxsrr::..    .:rs`}</pre>}
       </div>
     </main>
   );

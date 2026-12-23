@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { projectDisk } from "./accretion.ts";
 import { createBlackHoleRenderer, diskLayout } from "./black-hole.ts";
 
-function scene(width: number, height: number, ratio: number) {
+function scene(width: number, height: number, ratio: number, introWidth = 0, introHeight = 0) {
   const letters = new Map<string, string>();
   const marks: { x: number; y: number; seed: number; tone: string }[] = [];
   const ink = {
@@ -28,7 +28,7 @@ function scene(width: number, height: number, ratio: number) {
   } as unknown as HTMLCanvasElement;
   const renderer = createBlackHoleRenderer(canvas);
   assert.ok(renderer);
-  renderer.resize(width, height, ratio);
+  renderer.resize(width, height, ratio, introWidth, introHeight);
   return (seconds: number, reducedMotion = false) => {
     renderer.draw(seconds, reducedMotion);
     return marks.slice();
@@ -36,15 +36,18 @@ function scene(width: number, height: number, ratio: number) {
 }
 
 test("only disk and rim characters are drawn across phone and desktop sizes", () => {
-  for (const [width, height, ratio] of [[375, 510, 2], [845, 720, 1], [990, 810, 2], [690, 280, 1]]) {
-    const render = scene(width, height, ratio);
-    const { row, radius } = diskLayout(width, height, ratio);
-    const cx = Math.round(width * ratio / 2), cy = Math.round(height * ratio / 2);
+  for (const [width, height, ratio] of [[375, 510, 2], [1280, 720, 1], [990, 810, 2], [690, 280, 1]]) {
+    const { wide, row, radius, cx, cy } = diskLayout(width, height, ratio);
+    const introWidth = wide ? width * 0.34 : 0;
+    const render = scene(width, height, ratio, introWidth, 360);
     for (const time of [0, 3]) {
       const frame = render(time);
       assert.ok(frame.length > 200);
       assert.equal(projectDisk(frame, cx, cy, radius * ratio, row).length, frame.length);
-      assert.ok(frame.every(({ x, y }) => x > 0 && x < width * ratio && y > 0 && y < height * ratio));
+      assert.ok(frame.every(({ x, y }) => x >= 0 && x < width * ratio && y >= 0 && y < height * ratio));
+      assert.ok(frame.every(({ x, y }) => x >= introWidth * ratio || y >= 360 * ratio));
+      assert.ok(frame.some(({ y }) => y > height * ratio * 0.90));
+      assert.ok(frame.some(({ y }) => y < cy - radius * ratio * 0.9));
     }
   }
 });
