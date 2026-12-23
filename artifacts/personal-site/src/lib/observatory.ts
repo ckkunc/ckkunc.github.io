@@ -292,7 +292,7 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
   let grass: Array<{ x: number; depth: number; seed: number }> = [];
   let water: Sample[] = [];
   let telescope: Ink[] = [];
-  const stars = Array.from({ length: openingOnly ? 540 : 240 }, (_, i) => ({
+  const stars = Array.from({ length: openingOnly ? 860 : 240 }, (_, i) => ({
     x: noise(i + 37, 1), y: noise(i + 37, 2) * (openingOnly ? 1 : 0.78),
     brightness: noise(i + 37, 3), shape: noise(i + 37, 4),
   }));
@@ -301,19 +301,16 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
     const power = (i / 127) * 1.3;
     return `hsl(${11 + power * 27} 95% ${Math.min(92, 25 + power * 51)}%)`;
   });
-  const glow = "#ff782b";
-  if (openingOnly) {
-    // The opening doesn't need the landscape. Reuse its canvas for one
-    // soft orange halo, drawn at different sizes behind the ASCII stars.
-    backdrop.width = backdrop.height = 64;
-    const halo = ink.createRadialGradient(32, 32, 0, 32, 32, 32);
-    halo.addColorStop(0, glow);
-    halo.addColorStop(0.11, glow + "8a");
-    halo.addColorStop(0.24, glow + "42");
-    halo.addColorStop(0.48, glow + "16");
-    halo.addColorStop(1, glow + "00");
-    ink.fillStyle = halo;
-    ink.fillRect(0, 0, 64, 64);
+
+  // Stars and gas share one character renderer, including the same tight
+  // text shadow on the hottest glyphs. The sky contains only ASCII marks.
+  function drawGlyph(x: number, y: number, light: number, symbol?: string) {
+    if (light < 0.1) return;
+    const power = Math.min(light, 1.3);
+    ctx.fillStyle = colors[Math.min(127, Math.floor((power / 1.3) * 127))];
+    ctx.globalAlpha = Math.min(1, power + 0.17);
+    ctx.shadowBlur = power > 0.68 ? 3 : 0;
+    ctx.fillText(symbol ?? ramp[Math.min(ramp.length - 1, Math.floor(power * 8))], x, y);
   }
 
   // The star field covers the page, while the black hole stays in its own grid cell.
@@ -353,18 +350,18 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       shadowRadius = Math.min(stageWidth * 0.175, (height - top) * 0.223);
       disk = projectDisk(samples, (width + left) / 2, (height + top) / 2, shadowRadius, cellHeight);
       samples = [];
-      const count = Math.ceil(width * height / 3550);
+      const count = Math.ceil(width * height / 2600);
       sky = [];
       for (const star of stars.slice(0, count)) {
         const x = star.x * width, y = star.y * height;
-        if (x < 9 || x > width - 9 || y < 9 || y > height - 9) continue;
+        if (x < 14 || x > width - 14 || y < 14 || y > height - 18) continue;
         const overIntro = x < (left || width) && x > Math.min(52, width * 0.035) && y > 20;
         if (overIntro && y < layout.introBottom + 12) continue;
         const dx = (x - (width + left) / 2) / shadowRadius;
         const dy = (y - (height + top) / 2) / shadowRadius;
         if (!clearOfDisk(dx, dy)) continue;
-        // Keep neighboring halos from merging into one large glint.
-        if (sky.some(s => Math.hypot(x - s.x * width, y - s.y * height) < 16)) continue;
+        // Keep a little sky between glyphs, including near the bottom edge.
+        if (sky.some(s => Math.hypot(x - s.x * width, y - s.y * height) < 28)) continue;
         sky.push(star);
       }
       return;
@@ -498,26 +495,17 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
     }
     const field = openingOnly ? sky : stars;
     const originalFont = ctx.font;
-    if (openingOnly) {
-      ctx.font = "14px Menlo, Consolas, monospace";
-      ctx.shadowColor = glow;
-    }
+    ctx.shadowColor = "#ff782b";
+    if (openingOnly) ctx.font = "13px Menlo, Consolas, monospace";
     for (let i = 0; i < field.length; i++) {
       const star = field[i];
       const x = star.x * width, y = star.y * height;
       if (openingOnly) {
         // Each star fades smoothly on its own 6–13 second cycle.
-        const pulse = 0.5 + 0.5 * Math.sin(time * (0.5 + 0.52 * star.shape) + i * 2.4);
+        const pulse = 0.5 + 0.5 * Math.sin(time * (0.5 + 0.52 * star.shape) + star.x * 71 + star.y * 93);
         const glyph = star.shape > 0.91 ? "+" : star.shape > 0.78 ? "*" : ".";
-        const light = (0.38 + 0.62 * star.brightness) * (0.32 + 0.68 * pulse);
-        const size = (glyph === "." ? 6 : 10) * (0.8 + light);
-        ctx.shadowBlur = 0;
-        ctx.globalAlpha = light * (glyph === "." ? 0.72 : 1);
-        ctx.drawImage(backdrop, x - size, y - size, size * 2, size * 2);
-        ctx.globalAlpha = Math.min(1, light + 0.14);
-        ctx.shadowBlur = 2 + 2 * pulse;
-        ctx.fillStyle = colors[Math.round(57 + light * 44)];
-        ctx.fillText(glyph, x, glyph === "." ? y - 4 : y);
+        const light = 0.22 + (0.4 + 0.47 * star.brightness) * (0.24 + 0.76 * pulse);
+        drawGlyph(x, y, light, glyph);
       } else {
         if (width < 600 && star.brightness > 0.66) continue;
         if (Math.hypot((x - cx) / radius, (y - cy) / (radius * 0.95)) < 0.89) continue;
@@ -552,15 +540,6 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       }
       ctx.restore();
     }
-    const drawGlyph = (x: number, y: number, light: number) => {
-      if (light < 0.1) return;
-      const power = Math.min(light, 1.3);
-      ctx.fillStyle = colors[Math.min(127, Math.floor((power / 1.3) * 127))];
-      ctx.globalAlpha = Math.min(1, power + 0.17);
-      ctx.shadowBlur = power > 0.68 ? 3 : 0;
-      ctx.fillText(ramp[Math.min(ramp.length - 1, Math.floor(power * 8))], x, y);
-    };
-    ctx.shadowColor = glow;
     if (openingOnly) {
       for (const cell of disk) drawGlyph(cell.x, cell.y, diskLight(cell, time));
     } else {

@@ -43,13 +43,12 @@ test("reduced motion shows the landscape and name without a scroll animation", (
 });
 function openingRenderer() {
   const glyphs: [string, number, number, string, number, number, string][] = [];
-  const halos: number[] = [];
   const ctx = {
     fillStyle: "", globalAlpha: 1, shadowBlur: 0, shadowColor: "",
     setTransform() {},
     fillRect() {},
-    createRadialGradient() { return { addColorStop() {} }; },
-    drawImage(_image: unknown, _x: number, _y: number, width: number) { halos.push(width); },
+    createRadialGradient() { assert.fail("The opening is ASCII only"); },
+    drawImage() { assert.fail("Star light should come from glyphs only"); },
     fillText(glyph: string, x: number, y: number) {
       glyphs.push([glyph, x, y, this.fillStyle, this.globalAlpha, this.shadowBlur, this.shadowColor]);
     },
@@ -60,29 +59,28 @@ function openingRenderer() {
   } as unknown as HTMLCanvasElement;
   const renderer = createObservatoryRenderer(canvas, { openingOnly: true });
   assert.ok(renderer);
-  return { renderer, glyphs, halos };
+  return { renderer, glyphs };
 }
 test("the standalone black hole and stars freeze on the opening frame with reduced motion", () => {
-  const { renderer, glyphs, halos } = openingRenderer();
+  const { renderer, glyphs } = openingRenderer();
   renderer.resize(390, 844, 1);
   renderer.draw(0, 0);
   const opening = glyphs.splice(0);
-  const glow = halos.splice(0);
   assert.ok(opening.length > 200);
   renderer.draw(1, 40, true);
   assert.deepEqual(glyphs, opening);
-  assert.deepEqual(halos, glow);
 });
-test("the stars have soft halos and use the bright orange disk palette", () => {
-  const { renderer, glyphs, halos } = openingRenderer();
+test("stars use only ASCII and the disk's orange character shading", () => {
+  const { renderer, glyphs } = openingRenderer();
   renderer.resize(1280, 720, 2, { left: 435, top: 0, introBottom: 350 });
   renderer.draw(0, 0);
-  const stars = glyphs.slice(0, halos.length);
-  const brightDisk = glyphs.slice(halos.length).filter(g => g[5] > 0);
-  const diskColors = new Set(brightDisk.map(g => g[3]));
-  assert.ok(halos.length > 20 && halos.some(size => size > 25));
-  assert.ok(stars.every(g => ".+*".includes(g[0]) && g[6] === brightDisk[0][6]));
-  assert.ok(stars.some(g => diskColors.has(g[3])));
+  const stars = glyphs.filter(([glyph, x]) => x < 435 || glyph === "+" || glyph === "*");
+  const disk = glyphs.filter(([glyph]) => "irsxXS$@".includes(glyph));
+  const colors = new Set(disk.filter(g => g[5] > 0).map(g => g[3]));
+  assert.ok(stars.length > 20);
+  assert.ok(glyphs.every(([glyph]) => /^[\x20-\x7e]$/.test(glyph)));
+  assert.ok(stars.every(g => ".+*".includes(g[0]) && g[6] === disk[0][6]));
+  assert.ok(stars.some(g => g[5] === 3 && colors.has(g[3])));
 });
 test("stars glow and fade at different times without drifting", () => {
   const { renderer, glyphs } = openingRenderer();
@@ -94,7 +92,7 @@ test("stars glow and fade at different times without drifting", () => {
   const start = starsAt(0), next = starsAt(2);
   assert.ok(start.length > 4);
   assert.deepEqual(start.map(g => g.slice(0, 3)), next.map(g => g.slice(0, 3)));
-  assert.ok(start.every(g => g[5] > 0));
+  assert.ok(start.some(g => g[5] === 0) && start.some(g => g[5] === 3));
   assert.ok(next.some((g, i) => g[4] - start[i][4] > 0.12 && g[5] > start[i][5]));
   assert.ok(next.some((g, i) => g[4] - start[i][4] < -0.12 && g[5] < start[i][5]));
 });
