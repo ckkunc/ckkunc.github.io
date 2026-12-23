@@ -7,7 +7,7 @@ await writeFile(new URL("index.html", about), `<!doctype html>
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="refresh" content="0; url=../" />
-    <link rel="canonical" href="https://chris-kim.dev/" />
+    <link rel="canonical" href="https://chriskim.xyz/" />
     <title>Chris Kim</title>
   </head>
   <body><a href="../">Chris Kim</a></body>
