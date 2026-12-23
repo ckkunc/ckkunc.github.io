@@ -290,8 +290,8 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
   let grass: Array<{ x: number; depth: number; seed: number }> = [];
   let water: Sample[] = [];
   let telescope: Ink[] = [];
-  const stars = Array.from({ length: 240 }, (_, i) => ({
-    x: noise(i + 37, 1), y: noise(i + 37, 2) * 0.78,
+  const stars = Array.from({ length: openingOnly ? 540 : 240 }, (_, i) => ({
+    x: noise(i + 37, 1), y: noise(i + 37, 2) * (openingOnly ? 1 : 0.78),
     brightness: noise(i + 37, 3), shape: noise(i + 37, 4),
   }));
   const ramp = ".,:;irsxXS$@";
@@ -300,7 +300,14 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
     return `hsl(${11 + power * 27} 95% ${Math.min(92, 25 + power * 51)}%)`;
   });
 
-  function resize(nextWidth: number, nextHeight: number, pixelRatio: number) {
+  // The star field covers the page, while the black hole stays in its own grid cell.
+  let left = 0, top = 0;
+  let sky: typeof stars = [];
+  function resize(
+    nextWidth: number, nextHeight: number, pixelRatio: number,
+    layout = { left: 0, top: 0, introBottom: 0 },
+  ) {
+    ({ left, top } = layout);
     width = Math.max(1, nextWidth); height = Math.max(1, nextHeight);
     const ratio = clamp(pixelRatio, 1, 2);
     canvas.width = Math.round(width * ratio);
@@ -309,7 +316,8 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       backdrop.width = canvas.width;
       backdrop.height = canvas.height;
     }
-    cellWidth = width < 600 ? 4.2 : width > 1600 ? 6.4 : 5.4;
+    const stageWidth = width - left;
+    cellWidth = stageWidth < 600 ? 4.2 : stageWidth > 1600 ? 6.4 : 5.4;
     cellHeight = cellWidth * 1.75;
     for (const target of openingOnly ? [ctx] : [ctx, ink]) {
       target.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -318,12 +326,21 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       target.textBaseline = "middle";
     }
     samples = [];
-    for (let row = 1, y = cellHeight; y < height; row++, y += cellHeight) {
-      for (let column = 1, x = cellWidth; x < width; column++, x += cellWidth) {
+    for (let row = 1, y = top + cellHeight; y < height; row++, y += cellHeight) {
+      for (let column = 1, x = left + cellWidth; x < width; column++, x += cellWidth) {
         samples.push({ x, y, seed: noise(column, row) });
       }
     }
-    if (openingOnly) return;
+    if (openingOnly) {
+      const count = Math.ceil(width * height / 3550);
+      sky = stars.slice(0, count).filter(star => {
+        const x = star.x * width, y = star.y * height;
+        if (x < 9 || x > width - 9 || y < 9 || y > height - 9) return false;
+        const overIntro = x < (left || width) && x > Math.min(52, width * 0.035) && y > 20;
+        return !overIntro || y >= layout.introBottom + 12;
+      });
+      return;
+    }
     const tuftCount = Math.ceil(width / 7);
     grass = Array.from({ length: tuftCount }, (_, i) => ({
       x: (i + noise(i, 61)) / tuftCount,
@@ -424,10 +441,11 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
     const tilt = Math.sin(time * 0.065) * 0.24;
     const turnCos = Math.cos(tilt), turnSin = Math.sin(tilt);
     const depth = 0.94 + Math.cos(time * 0.065) * 0.06;
-    const cx = openingOnly ? width / 2 : mix(width * 0.56, width * 0.47, frame.pullback);
-    const cy = openingOnly ? height / 2 : mix(height * 0.43, height * 0.24, frame.pullback);
-    const radius = openingOnly ? Math.min(width * 0.216, height * 0.285) :
+    const cx = openingOnly ? (width + left) / 2 : mix(width * 0.56, width * 0.47, frame.pullback);
+    const cy = openingOnly ? (height + top) / 2 : mix(height * 0.43, height * 0.24, frame.pullback);
+    const radius = openingOnly ? Math.min((width - left) * 0.216, (height - top) * 0.285) :
       mix(Math.min(width * 0.255, height * 0.285), Math.min(width * 0.047, height * 0.059), frame.pullback);
+    const diskDistance = (bx: number, by: number) => by - 0.17 - bx * 0.09;
     const holeLight = (screenX: number, screenY: number, seed: number) => {
       const bx = screenX * turnCos + screenY * turnSin;
       const by = (-screenX * turnSin + screenY * turnCos) / depth;
@@ -436,7 +454,7 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       const orbitAngle = angle - revolution;
       const flow = 0.67 + 0.2 * Math.sin(orbitAngle * 13 + r * 29) + 0.13 * Math.sin(orbitAngle * 7 - r * 17);
       let light = (gaussian(r - 1.015, 0.004) * 0.93 + gaussian(r - 1.13, 0.052) * 0.58 * flow) * Math.max(0.15, 1.12 - bx * 0.63);
-      const band = by - 0.17 - bx * 0.09;
+      const band = diskDistance(bx, by);
       const disk = gaussian(band, 0.009 + 0.008 * Math.abs(bx)) * gaussian(bx + 0.1, 2.1) * (0.92 - bx * 0.27);
       light += disk;
       if (r < 0.88 && by < 0.08) light *= 0.015;
@@ -450,16 +468,38 @@ export function createObservatoryRenderer(canvas: HTMLCanvasElement, { openingOn
       ctx.fillStyle = "#090d0e";
       ctx.fillRect(0, 0, width, height);
     }
-    for (let i = 0; i < stars.length; i++) {
-      const star = stars[i];
-      if (width < 600 && star.brightness > 0.66) continue;
+    const field = openingOnly ? sky : stars;
+    const originalFont = ctx.font;
+    if (openingOnly) ctx.font = "14px Menlo, Consolas, monospace";
+    for (let i = 0; i < field.length; i++) {
+      const star = field[i];
       const x = star.x * width, y = star.y * height;
-      if (Math.hypot((x - cx) / radius, (y - cy) / (radius * 0.95)) < 0.89) continue;
       const twinkle = 0.87 + Math.sin(time * 0.33 + i * 1.7) * 0.13;
-      ctx.globalAlpha = (0.05 + frame.stars * 0.72) * (0.4 + star.brightness * 0.6) * twinkle;
-      ctx.fillStyle = star.shape > 0.93 ? "#edd2b0" : "#a9b5b4";
-      ctx.fillText(star.shape > 0.965 ? "+" : star.shape > 0.88 ? "*" : ".", x, y);
+      if (openingOnly) {
+        // Keep the event horizon dark and fade distant stars behind the moving disk.
+        const dx = (x - cx) / radius, dy = (y - cy) / (radius * 0.96);
+        if (Math.hypot(dx, dy) < 1.32) continue;
+        const band = diskDistance(dx * turnCos + dy * turnSin, (dy * turnCos - dx * turnSin) / depth);
+        const visibility = Math.abs(dx) > 2.5 ? 1 : ease(0.10, 0.43, Math.abs(band));
+        ctx.globalAlpha = (0.14 + star.brightness * 0.61) * twinkle * visibility;
+        ctx.fillStyle = star.shape > 0.78 ? "#ffe2ac" : "#f8eacf";
+        ctx.fillText(star.shape > 0.91 ? "+" : star.shape > 0.78 ? "*" : ".", x, y);
+        if (star.shape > 0.91 && star.brightness > 0.83 && y > 40 && y < height - 30 && x > 20 && x < width - 20) {
+          ctx.globalAlpha *= 0.6;
+          ctx.fillText("-", x - 7, y);
+          ctx.fillText("-", x + 7, y);
+          ctx.fillText("|", x, y - 10);
+          ctx.fillText("|", x, y + 10);
+        }
+      } else {
+        if (width < 600 && star.brightness > 0.66) continue;
+        if (Math.hypot((x - cx) / radius, (y - cy) / (radius * 0.95)) < 0.89) continue;
+        ctx.globalAlpha = (0.05 + frame.stars * 0.72) * (0.4 + star.brightness * 0.6) * twinkle;
+        ctx.fillStyle = star.shape > 0.93 ? "#edd2b0" : "#a9b5b4";
+        ctx.fillText(star.shape > 0.965 ? "+" : star.shape > 0.88 ? "*" : ".", x, y);
+      }
     }
+    ctx.font = originalFont;
     if (frame.landscape > 0) {
       ctx.save();
       ctx.translate(0, (1 - frame.landscape) * height * 0.55);

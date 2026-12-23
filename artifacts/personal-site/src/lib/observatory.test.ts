@@ -41,13 +41,13 @@ test("reduced motion shows the landscape and name without a scroll animation", (
   assert.equal(still.titleOpacity, 1);
   assert.deepEqual(observatoryFrame(1, true), still);
 });
-test("the standalone black hole shows the same opening frame with reduced motion", () => {
-  const glyphs: [string, number, number, string][] = [];
+function openingRenderer() {
+  const glyphs: [string, number, number, string, number][] = [];
   const ctx = {
-    fillStyle: "",
+    fillStyle: "", globalAlpha: 1,
     setTransform() {},
     fillRect() {},
-    fillText(glyph: string, x: number, y: number) { glyphs.push([glyph, x, y, this.fillStyle]); },
+    fillText(glyph: string, x: number, y: number) { glyphs.push([glyph, x, y, this.fillStyle, this.globalAlpha]); },
   };
   const canvas = {
     getContext: () => ctx,
@@ -55,12 +55,34 @@ test("the standalone black hole shows the same opening frame with reduced motion
   } as unknown as HTMLCanvasElement;
   const renderer = createObservatoryRenderer(canvas, { openingOnly: true });
   assert.ok(renderer);
+  return { renderer, glyphs };
+}
+test("the standalone black hole and stars freeze on the opening frame with reduced motion", () => {
+  const { renderer, glyphs } = openingRenderer();
   renderer.resize(390, 844, 1);
   renderer.draw(0, 0);
   const opening = glyphs.splice(0);
   assert.ok(opening.length > 200);
   renderer.draw(1, 40, true);
   assert.deepEqual(glyphs, opening);
+});
+test("stars frame the intro and the black hole on desktop and mobile", () => {
+  const { renderer, glyphs } = openingRenderer();
+  for (const [width, height, left, top, introBottom] of [[1280, 720, 435, 0, 350], [390, 844, 0, 300, 300]]) {
+    glyphs.length = 0;
+    renderer.resize(width, height, 2, { left, top, introBottom });
+    renderer.draw(0, 0);
+    const stars = glyphs.filter(([symbol]) => symbol === "+" || symbol === "*");
+    assert.ok(stars.some(([, , y, , alpha]) => y > height * 0.75 && alpha > 0.2));
+    const cx = (width + left) / 2, cy = (height + top) / 2;
+    const radius = Math.min((width - left) * 0.216, (height - top) * 0.285);
+    for (const [, x, y] of stars) {
+      assert.ok(Math.hypot(x - cx, y - cy) > radius);
+      assert.ok(y < 28 || x < width * 0.06 || x >= (left || width) || y > introBottom);
+    }
+    const ring = glyphs.filter(([symbol]) => "irsxXS$@".includes(symbol));
+    assert.ok(ring.length > 0 && ring.every(([, x, y]) => x >= left && y >= top));
+  }
 });
 test("grass has calm intervals and a gust travels across the hill", () => {
   for (const x of [0, 0.25, 0.5, 0.75, 1]) assert.equal(grassWind(0, x), 0);

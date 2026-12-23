@@ -4,11 +4,14 @@ import { createObservatoryRenderer } from "@/lib/observatory";
 
 export default function Home() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const introRef = useRef<HTMLElement>(null);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const stage = stageRef.current, intro = introRef.current;
+    if (!canvas || !stage || !intro) return;
     const renderer = createObservatoryRenderer(canvas, { openingOnly: true });
     if (!renderer) {
       setUnavailable(true);
@@ -40,7 +43,11 @@ export default function Home() {
       if (!request && !document.hidden) request = requestAnimationFrame(tick);
     };
     const resize = () => {
-      renderer.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1);
+      renderer.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1, {
+        left: stage.offsetLeft,
+        top: stage.offsetTop,
+        introBottom: intro.offsetHeight,
+      });
       refresh();
     };
     const visibility = () => {
@@ -54,6 +61,8 @@ export default function Home() {
 
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    observer.observe(stage);
+    observer.observe(intro);
     preference.addEventListener("change", refresh);
     document.addEventListener("visibilitychange", visibility);
     resize();
@@ -67,14 +76,14 @@ export default function Home() {
 
   return (
     <main className="black-hole-page" id="top">
-      <header className="profile-intro">
+      <header ref={introRef} className="profile-intro">
         <h1>{name}</h1>
         <p className="profile-role">{introduction.role}</p>
         <p className="profile-bio">{introduction.bio}</p>
         <p className="profile-bio">{introduction.internships}</p>
       </header>
-      <div className="black-hole-stage">
-        <canvas ref={canvasRef} className="black-hole-canvas" role="img" aria-label="An orange ASCII black hole" />
+      <canvas ref={canvasRef} className="black-hole-canvas" role="img" aria-label="An orange ASCII black hole in a field of stars" />
+      <div ref={stageRef} className="black-hole-stage">
         {unavailable && <pre className="black-hole-fallback" aria-hidden="true">{`       .:xXXx:.
      .xX:    :Xx.
   .:xXXXXxxxxXXXXx:.
