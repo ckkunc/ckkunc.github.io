@@ -19,6 +19,7 @@ export default function Home() {
 
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const interval = 1000 / 60;
+    const playbackRate = 0.85;
     let request = 0, seconds = 0, lastTick = 0, lastDraw = 0, dirty = true;
 
     const tick = (timestamp: number) => {
@@ -30,7 +31,7 @@ export default function Home() {
       // Allow for rounded animation timestamps on 60 Hz screens.
       const frames = Math.floor((timestamp - lastDraw + 0.5) / interval);
       if (dirty || frames >= 1) {
-        renderer.draw(seconds, reducedMotion);
+        renderer.draw(seconds * playbackRate, reducedMotion);
         lastDraw = dirty ? timestamp : lastDraw + frames * interval;
         dirty = false;
       }
