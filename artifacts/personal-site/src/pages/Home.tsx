@@ -20,12 +20,6 @@ export default function Home() {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const interval = 1000 / 60;
     let request = 0, seconds = 0, lastTick = 0, lastDraw = 0, dirty = true;
-    let pointer: { x: number; y: number } | null = null;
-    const point = (event: PointerEvent) => {
-      if (!event.isPrimary || preference.matches) return;
-      pointer = { x: event.offsetX, y: event.offsetY };
-    };
-    const leave = () => { pointer = null; };
 
     const tick = (timestamp: number) => {
       request = 0;
@@ -36,7 +30,7 @@ export default function Home() {
       // Allow for rounded animation timestamps on 60 Hz screens.
       const frames = Math.floor((timestamp - lastDraw + 0.5) / interval);
       if (dirty || frames >= 1) {
-        renderer.draw(seconds, reducedMotion, pointer);
+        renderer.draw(seconds, reducedMotion);
         lastDraw = dirty ? timestamp : lastDraw + frames * interval;
         dirty = false;
       }
@@ -44,7 +38,6 @@ export default function Home() {
     };
 
     const refresh = () => {
-      leave();
       lastTick = 0;
       dirty = true;
       if (!request && !document.hidden) request = requestAnimationFrame(tick);
@@ -68,21 +61,11 @@ export default function Home() {
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     observer.observe(intro);
-    canvas.addEventListener("pointermove", point);
-    canvas.addEventListener("pointerdown", point);
-    canvas.addEventListener("pointerleave", leave);
-    canvas.addEventListener("pointercancel", leave);
-    window.addEventListener("blur", leave);
     preference.addEventListener("change", refresh);
     document.addEventListener("visibilitychange", visibility);
     return () => {
       cancelAnimationFrame(request);
       observer.disconnect();
-      canvas.removeEventListener("pointermove", point);
-      canvas.removeEventListener("pointerdown", point);
-      canvas.removeEventListener("pointerleave", leave);
-      canvas.removeEventListener("pointercancel", leave);
-      window.removeEventListener("blur", leave);
       preference.removeEventListener("change", refresh);
       document.removeEventListener("visibilitychange", visibility);
     };
